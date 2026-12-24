@@ -363,11 +363,19 @@ function separate() {
     const L = Math.hypot(fx, fy); if (L > 3) { fx *= 3 / L; fy *= 3 / L; } if (L > .05) shift(u, fx, fy, air); else if (!air && blocked(u.x, u.y)) shift(u, 0, 0, false);
   }
 }
+// إصلاح المباني: الإصلاح الكامل يكلف 40% من ثمن المبنى، ويُخصم أولًا بأول. يتوقف مؤقتًا إن نفدت الموارد.
+const fixCost = b => Math.ceil((1 - b.hp / b.max) * .4 * (BLDS[b.k].cost || (b.k === 'hq' ? 2000 : 400)));
+const damaged = b => b.o === 0 && b.done >= 1 && b.hp < b.max * .985;
+function mend(b) {
+  if (!b.rep) return; const p = G.players[b.o]; b.poor = 0; if (b.hp >= b.max) { b.rep = false; return; }
+  const q = Math.min(b.max - b.hp, b.max * .035 * DT), c = q / b.max * .4 * (BLDS[b.k].cost || (b.k === 'hq' ? 2000 : 400));
+  if (p.money < c) { b.poor = 1; return; } p.money -= c; b.hp += q; if (b.hp > b.max - .01) { b.hp = b.max; b.rep = false; }
+}
 function stepBld(b) {
-  if (b.k === 'house') { if (b.rep && b.o >= 0) { const p = G.players[b.o]; if (b.hp >= b.max) b.rep = false; else if (p.money > 1) { p.money -= 6 * DT; b.hp = Math.min(b.max, b.hp + 20 * DT); } } return stepHouse(b); }
+  if (b.k === 'house') { if (b.o >= 0) mend(b); return stepHouse(b); }
   const d = BLDS[b.k], p = G.players[b.o];
   if (b.done < 1) { b.done = Math.min(1, b.done + DT / d.time); b.hp = Math.min(b.max, b.hp + b.max * .85 * DT / d.time); if (b.done >= 1) { W.ev.push({ t: 'built', o: b.o, k: b.k, x: b.x, y: b.y }); if (b.k === 'smelter') { const [x, y] = dock(b); addUnit(b.o, 'miner', (x + .5) * TILE, (y + .5) * TILE); } economy(); } return; }
-  if (b.rep) { if (b.hp >= b.max) b.rep = false; else if (p.money >= 5 * DT) { p.money -= 6 * DT; b.hp = Math.min(b.max, b.hp + 26 * DT); } }
+  mend(b);
   if (!d.dmg) return;
   elite(b); b.cd -= DT; let t = b.tg && get(b.tg); const R = rangeOf(b);
   if (!t || t.hp <= 0 || gap(b, t) > R) { b.tg = (G.tick + b.id) % 6 === 0 ? acquire(b, R) : 0; t = b.tg && get(b.tg); }
