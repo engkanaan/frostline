@@ -210,7 +210,7 @@ const turn = (a, b, m) => { let d = (b - a) % 6.28319; if (d > 3.14159) d -= 6.2
 
 function stepUnit(u) {
   const d = UNITS[u.k], air = d.cat === 'air'; u.cd -= DT; u.mv = 0;
-  if (u.rank >= 3 && u.hp < u.max) u.hp = Math.min(u.max, u.hp + u.max * .015 * DT);
+  elite(u);
   if (d.plane) return stepPlane(u, d);
   if (d.plates && u.pl < d.plates) u.pl = Math.min(d.plates, u.pl + DT / 6);
   if (d.mine) return stepMiner(u, d);
@@ -290,7 +290,7 @@ function leaveHouse(b, hurtBy) {
 function stepHouse(b) {
   if (b.o < 0) return;
   b.in.forEach((s, i) => {
-    const d = UNITS[s.k]; s.cd -= DT; if (s.rank >= 3) s.hp = Math.min(s.max, s.hp + s.max * .015 * DT);
+    const d = UNITS[s.k]; s.cd -= DT; elite(s);
     const e = { id: b.id, o: b.o, k: s.k, x: b.x, y: b.y, rank: s.rank, t: 0, cd: 0 }, R = rangeOf(e) * 1.15 + b.w * 14; let t = s.tg && get(s.tg);
     if (!t || t.hp <= 0 || gap(e, t) > R) { s.tg = (G.tick + b.id + i * 2) % 8 === 0 ? acquire(e, R) : 0; t = s.tg && get(s.tg); }
     if (t && s.cd <= 0) { e.t = Math.atan2(t.y - b.y, t.x - b.x); fire(e, t, d, { i, L: b.w * 15 }); s.cd = e.cd; }
@@ -369,7 +369,7 @@ function stepBld(b) {
   if (b.done < 1) { b.done = Math.min(1, b.done + DT / d.time); b.hp = Math.min(b.max, b.hp + b.max * .85 * DT / d.time); if (b.done >= 1) { W.ev.push({ t: 'built', o: b.o, k: b.k, x: b.x, y: b.y }); if (b.k === 'smelter') { const [x, y] = dock(b); addUnit(b.o, 'miner', (x + .5) * TILE, (y + .5) * TILE); } economy(); } return; }
   if (b.rep) { if (b.hp >= b.max) b.rep = false; else if (p.money >= 5 * DT) { p.money -= 6 * DT; b.hp = Math.min(b.max, b.hp + 26 * DT); } }
   if (!d.dmg) return;
-  b.cd -= DT; let t = b.tg && get(b.tg); const R = rangeOf(b);
+  elite(b); b.cd -= DT; let t = b.tg && get(b.tg); const R = rangeOf(b);
   if (!t || t.hp <= 0 || gap(b, t) > R) { b.tg = (G.tick + b.id) % 6 === 0 ? acquire(b, R) : 0; t = b.tg && get(b.tg); }
   if (t) { const a = Math.atan2(t.y - b.y, t.x - b.x); b.t = turn(b.t, a, .25); if (b.cd <= 0 && Math.abs(turn(b.t, a, .01) - b.t) < .02) fire(b, t, d); }
 }
@@ -398,11 +398,17 @@ function stepProjs() {
   });
 }
 function hurt(t, p, f) {
-  const x = p.dmg * f * DMG[p.w][armOf(t)] * (t.dig >= 1 ? p.w === 'blast' ? .75 : .5 : 1) * guard(t, p); t.hp -= x; const pl = G.players[t.o], s = get(p.src), who = s && s.in ? s.in[p.oi] : s;
-  if (t.in && t.in.length) { const i = Math.random() * t.in.length | 0, m = t.in[i]; m.hp -= p.dmg * f * DMG[p.w].inf * .3; if (m.hp <= 0) { t.in.splice(i, 1); credit(who, costOf(pl, m.k), s); pl.stats.lost++; G.players[p.o].stats.kills++; if (!t.in.length && t.hp > 0) { t.o = -1; t.rep = false; return; } } }
+  const x = p.dmg * f * DMG[p.w][armOf(t)] * (t.dig >= 1 ? p.w === 'blast' ? .75 : .5 : 1) * guard(t, p); t.hp -= x; t.hitAt = G.time; const pl = G.players[t.o], s = get(p.src), who = s && s.in ? s.in[p.oi] : s;
+  if (t.in && t.in.length) { const i = Math.random() * t.in.length | 0, m = t.in[i]; m.hitAt = G.time; m.hp -= p.dmg * f * DMG[p.w].inf * .3; if (m.hp <= 0) { t.in.splice(i, 1); credit(who, costOf(pl, m.k), s); pl.stats.lost++; G.players[p.o].stats.kills++; if (!t.in.length && t.hp > 0) { t.o = -1; t.rep = false; return; } } }
   if (!pl.alert || G.time - pl.alert.t > 1) { const b = isB(t) && t.k !== 'house' || t.k === 'miner'; pl.alert = { x: t.x, y: t.y, t: G.time, b }; if (t.o === 0) W.ev.push({ t: 'alert', x: t.x, y: t.y, b, k: t.k }); }
   if (!isB(t) && UNITS[t.k].dmg && !t.tg && !t.ord && s && s.hp > 0 && canHit(t, s) && dist(t, s) < 13 * TILE) t.tg = s.id;
   if (t.hp <= 0) { if (t.k !== 'house') credit(who, isB(t) ? BLDS[t.k].cost || 2000 : costOf(pl, t.k), s); kill(t, p.o); }
+}
+// ثلاث نجوم: الجنود يتعافون والآليات والأبراج تُصلح نفسها، أسرع بعد 5 ثوانٍ بلا إصابة
+function elite(e) {
+  if (!(e.rank >= 3) || e.hp <= 0 || e.hp >= e.max) return;
+  const calm = !(G.time - e.hitAt < 5); e.hp = Math.min(e.max, e.hp + e.max * (calm ? .04 : .015) * DT);
+  if (e.id && (G.tick + e.id) % (calm ? 12 : 30) === 0) W.ev.push({ t: 'heal', x: e.x, y: e.y });
 }
 // ستار الدخان والصفائح التفاعلية
 function guard(t, p) {

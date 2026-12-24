@@ -1,0 +1,5 @@
+// ثلاث نجوم: تعافٍ تلقائي، أسرع بعيدًا عن القتال، ولا يحدث لما دون ذلك.
+const assert = require('assert'); require('../js/data.js'); require('../js/maps.js'); const S = require('../js/sim.js');
+S.newGame({ map: 'pine', size: 'm', foes: 1, fac: 'us', level: 'easy', ally: true, funds: 0 }); const { G, W } = S; G.players[1].ai = false;
+const h = G.blds.find(b => b.o === 0 && b.k === 'hq'), run = (k, rank, hit) => { const u = k === 'tower' ? Object.assign(S.addBld(0, k, h.tx + 5, h.ty), { done: 1 }) : S.addUnit(0, k, h.x + 130, h.y + 90); u.rank = rank; u.hp = u.max * .3; let fx = 0; for (let i = 0; i < 200; i++) { if (hit) u.hitAt = G.time; S.step(); fx += W.ev.filter(e => e.t === 'heal').length; W.ev.length = 0; } const p = Math.round(u.hp / u.max * 100); G.units = G.units.filter(v => v !== u); return [p, fx]; };
+for (const k of ['rifle', 'tank', 'tower']) { const calm = run(k, 3), war = run(k, 3, true), two = run(k, 2); console.log(k, 'بعد 10 ثوانٍ من 30%: هادئ', calm[0] + '%', 'تحت النار', war[0] + '%', 'نجمتان', two[0] + '%', 'علامات', calm[1]); assert(calm[0] > war[0] && war[0] > 30 && two[0] === 30 && calm[1] > 0); }
