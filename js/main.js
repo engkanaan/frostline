@@ -5,7 +5,7 @@ const store = { get(k) { try { return JSON.parse(localStorage.getItem('frostline
 const opt = Object.assign({ fac: 'us', map: 'pine', size: 'm', foes: 1, ally: true, level: 'normal', funds: 1500 }, store.get('opt'));
 const ui = { sel: [], box: null, place: null, ptx: 0, pty: 0, mode: null, tab: 'bld', hover: 0, calm: matchMedia('(prefers-reduced-motion:reduce)').matches };
 let running = false, paused = false, speed = 1, acc = 0, last = 0, groups = {}, keys = new Set(), edge = null, sound = store.get('sound') !== false, touchBox = false, uiT = 0, saveT = 0, raf = 0;
-const KEYS = [['تحديد مجموعة', 'اسحب مربعًا بالزر الأيسر'], ['تحديد كل النوع نفسه', 'نقرتان على وحدة'], ['تقدّم أو هجوم', 'نقرة يسرى على المكان أو العدو'], ['إلغاء التحديد', 'الزر الأيمن أو Esc'], ['انسحاب دون توقف للقتال', 'R ثم نقرة'], ['تمترس المشاة الأمريكيين', 'D'], ['دخول بيت', 'حدد المشاة ثم انقر البيت'], ['توجيه عربة التعدين', 'حددها ثم انقر المعدن'], ['إصلاح مبنى', 'انقر علامة المفتاح فوقه'], ['إصلاح كل المباني', 'F'], ['توقف', 'S'], ['كل الجيش', 'E'], ['حفظ مجموعة واستدعاؤها', 'Ctrl+1 ثم 1'], ['تحريك الشاشة', 'الأسهم أو حافة الشاشة'], ['تقريب وإبعاد', 'عجلة الفأرة'], ['العودة إلى المقر', 'المسافة'], ['نقطة تجمع المباني', 'اختر المبنى ثم الزر الأيمن'], ['على الجوال', 'إصبع للتحريك، إصبعان للتقريب']];
+const KEYS = [['تحديد مجموعة', 'اسحب مربعًا بالزر الأيسر'], ['تحديد كل النوع نفسه', 'نقرتان على وحدة'], ['تقدّم أو هجوم', 'نقرة يسرى على المكان أو العدو'], ['إلغاء التحديد', 'الزر الأيمن أو Esc'], ['انسحاب دون توقف للقتال', 'R ثم نقرة'], ['تمترس المشاة الأمريكيين', 'D'], ['دخول بيت', 'حدد المشاة ثم انقر البيت'], ['توجيه عربة التعدين', 'حددها ثم انقر المعدن'], ['إصلاح مبنى', 'انقر علامة المفتاح فوقه'], ['إصلاح كل المباني', 'F'], ['توقف', 'S'], ['كل الجيش', 'E'], ['حفظ مجموعة واستدعاؤها', 'Ctrl+1 ثم 1'], ['تحريك الشاشة', 'الأسهم أو حافة الشاشة'], ['تقريب وإبعاد', 'عجلة الفأرة أو + و −'], ['العودة إلى المقر', 'المسافة'], ['نقطة تجمع المباني', 'اختر المبنى ثم الزر الأيمن'], ['على الجوال', 'إصبع للتحريك، إصبعان للتقريب']];
 
 // ---------- القائمة ----------
 $('facs').innerHTML = ['us', 'su'].map(f => `<button role="radio" data-v="${f}"><b>${FACTIONS[f].name}</b><span>${FACTIONS[f].trait}</span><i></i></button>`).join('');
@@ -24,7 +24,7 @@ function paintTree() {
   $('tree').replaceChildren(...['barracks', 'smelter', 'factory', 'radar', 'lab', 'helipad', 'airfield', 'tower', 'sam', 'depot'].map(k => {
     const b = BLDS[k], row = el(`<li><div class="bl"><div><b>${BNAMES[k]}</b><span>${b.cost}${b.tech ? '، يتطلب ' + BNAMES[b.tech] : '، متاح من البداية'}</span></div></div><div class="un"></div></li>`); row.firstChild.prepend(icon(k, opt.fac, col));
     const us = Object.keys(UNITS).filter(u => (!UNITS[u].fac || UNITS[u].fac === opt.fac) && (UNITS[u].tech || UNITS[u].need) === k);
-    row.lastChild.replaceChildren(...us.map(u => { const d = UNITS[u], inf = d.cat === 'inf', c = el(`<div><b>${F.units[u]}</b><span>${costOf({ fac: opt.fac }, u)}</span><p>${DESC[u]}</p><small>القوة ${Math.round(d.hp * F[inf ? 'infHp' : 'hp'])}${d.dmg ? `، الضرر ${num(d.dmg * (inf ? F.infDmg : 1))}${d.range > 1 ? `، المدى ${num(d.range * F.range)}` : ''}` : ''}</small></div>`); c.prepend(icon(u, opt.fac, col)); return c; }));
+    row.lastChild.replaceChildren(...us.map(u => { const d = UNITS[u], inf = d.cat === 'inf', c = el(`<div><b>${F.units[u]}</b><span>${costOf({ fac: opt.fac }, u)}</span><p>${DESC[u]}</p><small>القوة ${Math.round(d.hp * F[inf ? 'infHp' : d.tab ? 'tnkHp' : 'hp'])}${d.dmg ? `، الضرر ${num(d.dmg * (inf ? F.infDmg : 1))}${d.range > 1 ? `، المدى ${num(d.range * F.range)}` : ''}` : ''}</small></div>`); c.prepend(icon(u, opt.fac, col)); return c; }));
     if (!us.length) row.lastChild.append(el(`<p class="only">${DESC[k]}</p>`)); return row;
   }));
 }
@@ -64,7 +64,7 @@ function begin(save) {
   if (save) { try { loadGame(save); } catch { store.set('save', null); paintMenu(); return; } } else newGame({ ...opt });
   document.body.className = G.players[0].fac; $('menu').hidden = true; $('game').hidden = false; R.cv = $('cv'); R.c = R.cv.getContext('2d'); initRender(); resize();
   Object.assign(ui, { sel: [], box: null, place: null, mode: null, tab: 'bld' }); groups = {}; paused = false; speed = 1; acc = 0; $('veil').hidden = true; $('bSpeed').textContent = '×1';
-  R.cam.z = R.w < 760 ? .8 : 1; home(); buildTabs(); refresh(true); running = true; last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); R.cv.focus({ preventScroll: true });
+  R.cam.z = clamp(store.get('zoom') || (R.w < 760 ? 1.05 : 1.45), .45, 2.6); home(); buildTabs(); refresh(true); running = true; last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); R.cv.focus({ preventScroll: true });
   if (!save) toast('ابنِ ثكنة ومصهرًا، ثم اسحب مربعًا حول جنودك وانقر حيث تريدهم', G.players[0].col);
 }
 function quit() { running = false; $('game').hidden = true; $('menu').hidden = false; paintMenu(); hero(); }
@@ -128,7 +128,7 @@ function fixAll() { // ضغطة تبدأ إصلاح كل المتضرر، وثا
 let infoKey = '';
 function refresh(force) {
   const p = G.players[0]; if (tabList().join() !== ui.sig) buildTabs(); $('money').textContent = Math.floor(p.money); $('rate').textContent = `+${Math.round(p.rate + (p.gavg || 0))} في الثانية`; $('pop').textContent = `الجيش ${p.pop} من ${p.cap}`; $('clock').textContent = mmss(G.time);
-  $('foesBar').innerHTML = G.players.slice(1).map(q => `<i class="${q.alive ? '' : 'out'}" style="background:${q.col}" title="${FACTIONS[q.fac].name}"></i>`).join('');
+  const nf = G.players.filter(q => q.i && q.alive).length; $('foesBar').innerHTML = `<span>${nf === 1 ? 'خصم واحد' : nf === 2 ? 'خصمان' : nf + ' خصوم'}</span>` + G.players.slice(1).map(q => `<i class="${q.alive ? '' : 'out'}" style="background:${q.col}" title="${FACTIONS[q.fac].name}"></i>`).join('');
   for (const b of $('cards').querySelectorAll('button')) { const k = b.dataset.k, lk = lockOf(0, k), c = BLDS[k] ? BLDS[k].cost : costOf(p, k); b.className = lk ? 'lock' : p.money < c ? 'poor' : ''; if (ui.place === k) b.classList.add('on'); b.querySelector('small').textContent = lk ? 'يتطلب ' + BNAMES[lk] : c; let pr = 0, n = 0; if (UNITS[k]) { const q = p.q[UNITS[k].cat]; n = q.filter(i => i.k === k).length; if (q[0]?.k === k) pr = q[0].t; } else { const w = G.blds.filter(x => x.o === 0 && x.k === k && x.done < 1); n = w.length; if (n) pr = w[0].done; } b.querySelector('u').style.height = pr * 100 + '%'; const em = b.querySelector('em'); em.hidden = !n; em.textContent = n; }
   for (const b of $('cmd').children) b.classList.toggle('on', b.dataset.k === 'move' && ui.mode === 'move' || b.dataset.k === 'fix' && G.blds.some(x => x.o === 0 && x.rep) || b.dataset.k === 'box' && touchBox);
   $('cmd').querySelector('[data-k=dig]').hidden = !FACTIONS[p.fac].dig; $('cmd').querySelector('[data-k=box]').hidden = !matchMedia('(any-pointer:coarse)').matches; hoverAt();
@@ -194,7 +194,7 @@ cv.onpointerup = cv.onpointercancel = e => {
   select(w, d.add);
 };
 cv.onpointerleave = () => { edge = null; mouse = null; ui.hover = 0; }; cv.oncontextmenu = e => e.preventDefault();
-function zoom(z, sx, sy) { const w = toWorld(sx, sy); R.cam.z = clamp(z, .45, 1.9); R.cam.x = w.x - sx / R.cam.z; R.cam.y = w.y - sy / R.cam.z; clampCam(); }
+function zoom(z, sx, sy) { const w = toWorld(sx, sy); R.cam.z = clamp(z, .45, 2.6); store.set('zoom', R.cam.z); R.cam.x = w.x - sx / R.cam.z; R.cam.y = w.y - sy / R.cam.z; clampCam(); }
 cv.addEventListener('wheel', e => { e.preventDefault(); const p = pos(e); zoom(R.cam.z * Math.exp(-e.deltaY * .0014), p.x, p.y); }, { passive: false });
 const mini = $('mini'), mAt = e => { const b = mini.getBoundingClientRect(); return { x: (e.clientX - b.left) / b.width * W.size, y: (e.clientY - b.top) / b.height * W.size }; };
 mini.onpointerdown = e => { e.preventDefault(); const w = mAt(e); if (e.button === 2) return command(w, 'amove'); if (ui.mode) return command(w, ui.mode); mini.setPointerCapture(e.pointerId); look(w.x, w.y); }; mini.onpointermove = e => { if (e.buttons & 1 && !ui.mode) { const w = mAt(e); look(w.x, w.y); } }; mini.oncontextmenu = e => e.preventDefault();
@@ -202,11 +202,12 @@ addEventListener('keydown', e => {
   if (!running || e.altKey) return; const c = e.code; if (c === 'KeyP' || c === 'Escape' && (paused || !ui.place && !ui.mode && !ui.sel.length)) { pause(!paused); return; } if (paused || G.over) return;
   if (c.startsWith('Arrow')) { keys.add(c); e.preventDefault(); return; } const n = c.startsWith('Digit') ? c[5] : null;
   if (n) { e.preventDefault(); if (e.ctrlKey || e.metaKey) { groups[n] = ui.sel.filter(i => !isB(get(i))); toast(`حُفظت المجموعة ${n}`); } else if (groups[n]?.some(get)) { const g = groups[n].filter(get); if (ui.sel.join() === g.join()) { const u = get(g[0]); look(u.x, u.y); } ui.sel = g; snd('click'); refresh(true); } return; }
-  if (e.ctrlKey || e.metaKey) return; if (c === 'KeyA') cmd('amove'); else if (c === 'KeyF') cmd('fix'); else if (c === 'KeyR') cmd('move'); else if (c === 'KeyD') cmd('dig'); else if (c === 'KeyS') cmd('stop'); else if (c === 'KeyE') cmd('army'); else if (c === 'Escape') cmd('clear'); else if (c === 'Space' && !e.target.closest('button')) { e.preventDefault(); home(); }
+  if (e.ctrlKey || e.metaKey) return; if (c === 'KeyA') cmd('amove'); else if (c === 'Equal' || c === 'NumpadAdd') zoomBy(1.2); else if (c === 'Minus' || c === 'NumpadSubtract') zoomBy(1 / 1.2); else if (c === 'KeyF') cmd('fix'); else if (c === 'KeyR') cmd('move'); else if (c === 'KeyD') cmd('dig'); else if (c === 'KeyS') cmd('stop'); else if (c === 'KeyE') cmd('army'); else if (c === 'Escape') cmd('clear'); else if (c === 'Space' && !e.target.closest('button')) { e.preventDefault(); home(); }
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); edge = null; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && running && !paused && !G.over) pause(true); });
 const cvRO = new ResizeObserver(() => { if (running) { resize(); clampCam(); } }); cvRO.observe(cv);
+const zoomBy = f => { zoom(R.cam.z * f, R.w / 2, R.h / 2); }; $('bIn').onclick = () => zoomBy(1.2); $('bOut').onclick = () => zoomBy(1 / 1.2);
 $('bPause').onclick = () => pause(true); $('bSpeed').onclick = () => { speed = { 1: 1.5, 1.5: 2, 2: 1 }[speed]; $('bSpeed').textContent = '×' + speed; };
 const paintSound = () => { $('bSound').textContent = sound ? 'الصوت يعمل' : 'صامت'; }; $('bSound').onclick = () => { sound = !sound; store.set('sound', sound); paintSound(); if (sound) wake(); }; paintSound();
 $('start').onclick = () => { wake(); begin(); }; $('resume').onclick = () => { wake(); const s = store.get('save'); if (s) begin(s); };

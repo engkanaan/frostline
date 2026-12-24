@@ -2,7 +2,7 @@
 require('../js/data.js'); require('../js/maps.js'); const S = require('../js/sim.js');
 const N = +process.argv[2] || 24, BUDGET = 4000;
 function duel(a, b, cx, cy) { // جيش a أمريكي، b سوفيتي
-  const G = S.G, W = S.W; G.units.length = 0; G.trench.length = 0; W.projs = []; const side = (o, ks, dx) => { const ids = [], f = FACTIONS[G.players[o].fac]; for (const k of ks) { const n = Math.max(1, Math.round(BUDGET / ks.length / (UNITS[k].cost * (f[UNITS[k].cat + 'Cost'] || 1)))); for (let i = 0; i < n; i++) { const u = S.addUnit(o, k, cx + dx + Math.sign(dx) * (i / 6 | 0) * 40, cy + (i % 6 - 2.5) * 40 + ids.length % 2 * 8); ids.push(u.id); } } return ids; };
+  const G = S.G, W = S.W; G.units.length = 0; G.trench.length = 0; W.projs = []; const side = (o, ks, dx) => { const ids = [], f = FACTIONS[G.players[o].fac]; for (const k of ks) { const n = Math.max(1, Math.round(BUDGET / ks.length / (UNITS[k].cost * (f[(UNITS[k].tab || UNITS[k].cat) + 'Cost'] || 1)))); for (let i = 0; i < n; i++) { const u = S.addUnit(o, k, cx + dx + Math.sign(dx) * (i / 6 | 0) * 40, cy + (i % 6 - 2.5) * 40 + ids.length % 2 * 8); ids.push(u.id); } } return ids; };
   const A = side(0, a, -330), B = side(1, b, 330); S.order(A, 'amove', cx + 200, cy); S.order(B, 'amove', cx - 200, cy);
   const val = o => G.units.filter(u => u.o === o).reduce((s, u) => s + UNITS[u.k].cost * u.hp / u.max, 0), a0 = val(0), b0 = val(1);
   for (let t = 0; t < 20 * 90; t++) { S.step(); W.vis.fill(1); W.ev.length = 0; if (!G.units.some(u => u.o === 0) || !G.units.some(u => u.o === 1)) break; } return val(0) / a0 - val(1) / b0;

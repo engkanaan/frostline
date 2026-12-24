@@ -78,7 +78,7 @@ const TUR = {
 };
 // جندي واحد بثمانية اتجاهات وأربع خطوات مشي؛ low يعني أنه داخل خندق
 function soldier(c, k, f, col, a, fr, low, role) {
-  const gx = Math.cos(a), gy = Math.sin(a) * .7, us = f === 'us', away = gy < -.35, coat = us ? '#76805a' : '#8c7449', vest = us ? '#4c5639' : '#6d5834', pant = us ? '#8d8562' : '#5c4d36', ln = (x0, y0, x1, y1, w, s) => { c.strokeStyle = s; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
+  const gx = Math.cos(a), gy = Math.sin(a) * .7, us = f === 'us', away = gy < -.35, coat = mix(us ? '#76805a' : '#8c7449', col, .3), vest = mix(us ? '#4c5639' : '#6d5834', col, .22), pant = us ? '#8d8562' : '#5c4d36', ln = (x0, y0, x1, y1, w, s) => { c.strokeStyle = s; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
   if (!low) { const st = [0, 1, 0, -1][fr] * 2.6; for (const q of [-1, 1]) { const fx = q * 1.9 + gx * q * st, fy = 8.4 + gy * q * st * .7; ln(q * 1.7, 3, fx, fy - 1, 3, pant); rr(c, fx - 2 + gx * .7, fy - 1, 4.2, 2.6, 1, '#2a2420'); } if (!us) poly(c, [[-4, 1], [4, 1], [4.9, 6], [-4.9, 6]], dark(coat, .12)); }
   const gun = () => {
     if (k === 'at' && role === 0) { ln(-gx * 8, -5.5 - gy * 8, gx * 10, -5.5 + gy * 10, 3.8, us ? '#55624a' : '#4b5638'); ln(gx * 8, -5.5 + gy * 8, gx * 11, -5.5 + gy * 11, 4.6, us ? '#30352c' : '#6b5a34'); }
@@ -110,7 +110,7 @@ function infantry(c, u, x, y, f, col) {
 }
 function drawUnit(c, u, x, y, fac, col) {
   if (UNITS[u.k].cat === 'inf') return infantry(c, u, x, y, fac, col);
-  const h = HULL[fac], pl = UNITS[u.k].plane, air = UNITS[u.k].cat === 'air' && !u.land, key = u.k + fac + col, b = sprite('b' + key, 68, 66, q => BODY[u.k](q, fac, col, h)), lift = air ? pl ? 26 : 16 : 0;
+  const h = mix(HULL[fac], col, .34), pl = UNITS[u.k].plane, air = UNITS[u.k].cat === 'air' && !u.land, key = u.k + fac + col, b = sprite('b' + key, 68, 66, q => BODY[u.k](q, fac, col, h)), lift = air ? pl ? 26 : 16 : 0;
   c.save(); c.globalAlpha = .26; c.translate(x + (air ? 14 : 3), y + (air ? pl ? 26 : 18 : 4)); c.rotate(u.a); c.fillStyle = '#0d1416'; c.beginPath(); if (pl) { c.ellipse(0, 0, 25, 4, 0, 0, 6.29); c.ellipse(-6, 0, 6, 20, 0, 0, 6.29); } else air ? c.ellipse(0, 0, 18, 8, 0, 0, 6.29) : c.roundRect(-19, -12, 38, 24, 4); c.fill(); c.restore();
   put(c, b, x, y - lift, u.a);
   if (TUR[u.k]) { const rec = u.cd > UNITS[u.k].cd - .12 && u.k !== 'scout' ? 3 : 0; put(c, sprite('t' + key, 72, 32, q => TUR[u.k](q, fac, col, h)), x - Math.cos(u.t) * rec, y - 1 - Math.sin(u.t) * rec, u.t); }
@@ -156,7 +156,7 @@ function drawBld(c, b, fac, col) {
   if (b.k === 'house') { drawHouse(c, b, col); smokeUp(b); return; }
   const s = bsp(b.k, fac, col);
   if (b.done < 1) { const H = b.h * TILE, W2 = b.w * TILE; rr(c, b.x - W2 / 2 + 1, b.y - H / 2 + 1, W2 - 2, H - 2, 4, '#8d7c5f'); const cut = s.H * (1 - b.done * .92); c.drawImage(s, 0, cut * SS, s.width, (s.H - cut) * SS, b.x - s.W / 2, b.y - s.H / 2 + cut, s.W, s.H - cut); c.strokeStyle = '#e2bf4a'; c.lineWidth = 1.5; c.beginPath(); for (let i = 0; i <= b.w * 2; i++) { const x = b.x - W2 / 2 + i * TILE / 2; c.moveTo(x, b.y - H / 2); c.lineTo(x, b.y + H / 2); } for (let i = 0; i <= b.h; i++) { const y = b.y - H / 2 + i * TILE; c.moveTo(b.x - W2 / 2, y); c.lineTo(b.x + W2 / 2, y); } c.globalAlpha = .7 * (1 - b.done); c.stroke(); c.globalAlpha = 1; return; }
-  put(c, s, b.x, b.y);
+  rr(c, b.x - b.w * 16 - 2, b.y - b.h * 16 - 2, b.w * TILE + 4, b.h * TILE + 4, 6, col); put(c, s, b.x, b.y);
   if (b.k === 'tower') { c.save(); c.translate(b.x, b.y - 3); c.rotate(b.t); rr(c, 2, -4.2, 19, 3, 1, '#2b3132'); rr(c, 2, 1.2, 19, 3, 1, '#2b3132'); rr(c, -7, -6.5, 13, 13, 3, HULL[fac]); c.fillStyle = col; c.fillRect(-6, -6, 3, 12); c.restore(); }
   if (b.k === 'sam') { c.save(); c.translate(b.x, b.y - 4); c.rotate(b.t); rr(c, -9, -8, 15, 16, 3, HULL[fac]); for (const y of [-5.5, 0, 5.5]) { rr(c, -7, y - 1.9, 21, 3.8, 1.6, '#e4e8e2'); poly(c, [[14, y - 1.9], [19, y], [14, y + 1.9]], col); } c.restore(); }
   if (b.k === 'smelter' && b.hp > 1 && R.fx && Math.random() < .06) R.fx.push({ k: 'smoke', x: b.x - 36, y: b.y - 46, r: 5, l: 1.6, m: 1.6 });
@@ -197,7 +197,7 @@ function resize() { const b = R.cv.getBoundingClientRect(); R.dpr = Math.min(2, 
 function clampCam() { const m = R.cam, vw = R.w / m.z, vh = R.h / m.z, e = 90; m.x = vw > W.size + 2 * e ? W.size / 2 - vw / 2 : clamp(m.x, -e, W.size + e - vw); m.y = vh > W.size + 2 * e ? W.size / 2 - vh / 2 : clamp(m.y, -e, W.size + e - vh); }
 const toWorld = (sx, sy) => ({ x: R.cam.x + sx / R.cam.z, y: R.cam.y + sy / R.cam.z });
 function initRender() { R.ground = paintGround(W.map, Math.min(32, (Math.min(screen.width, screen.height) < 600 ? 3000 : 4096) / W.n | 0)); R.fog = mkc(W.n, W.n); R.fogD = R.fog.getContext('2d').createImageData(W.n, W.n); R.fogA = new Float32Array(W.n * W.n).fill(255); R.mini = paintGround(W.map, 4); R.fx = []; R.pings = []; }
-function bar(c, x, y, w, h, q) { c.fillStyle = 'rgba(10,16,18,.75)'; c.fillRect(x - w / 2 - 1, y - 1, w + 2, h + 2); c.fillStyle = q > .6 ? '#8fd06a' : q > .3 ? '#e8bd4a' : '#e0563f'; c.fillRect(x - w / 2, y, w * clamp(q, 0, 1), h); }
+function bar(c, x, y, w, h, q, en) { c.fillStyle = 'rgba(10,16,18,.75)'; c.fillRect(x - w / 2 - 1, y - 1, w + 2, h + 2); c.fillStyle = en ? '#ff5340' : q > .6 ? '#8fd06a' : q > .3 ? '#e8bd4a' : '#e0563f'; c.fillRect(x - w / 2, y, w * clamp(q, 0, 1), h); }
 function frame(dt, al, ui) {
   R.time += dt; const c = R.c, m = R.cam, z = m.z * R.dpr; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#10181c'; c.fillRect(0, 0, R.cv.width, R.cv.height);
   let sx = 0, sy = 0; if (R.shake > 0) { R.shake -= dt; if (!ui.calm) { sx = (Math.random() - .5) * 7; sy = (Math.random() - .5) * 7; } }
@@ -217,11 +217,13 @@ function frame(dt, al, ui) {
   for (const u of G.units) { u.rx = u.px + (u.x - u.px) * al; u.ry = u.py + (u.y - u.py) * al; if ((u.o === 0 || isVis(u.x, u.y)) && inV(u.rx, u.ry, 50)) (UNITS[u.k].cat === 'air' && !u.land ? air : ds).push(u); }
   for (const u of [...ds, ...air]) if (!isB(u) && sel.has(u.id)) { const r = UNITS[u.k].r + 5; c.strokeStyle = '#f7faf6'; c.lineWidth = 1.7; c.beginPath(); c.ellipse(u.rx, u.ry + 2, r, r * .82, 0, 0, 6.29); c.stroke(); }
   ds.sort((a, b) => (isB(a) ? a.y : a.ry + (a.land ? 60 : 0)) - (isB(b) ? b.y : b.ry + (b.land ? 60 : 0)));
-  const paint = e => { const p = G.players[e.o] || NEU; isB(e) ? drawBld(c, e, p.fac, p.col) : drawUnit(c, e, e.rx, e.ry, p.fac, p.col); };
+  const paint = e => { const p = G.players[e.o] || NEU; if (isB(e)) return drawBld(c, e, p.fac, p.col);
+    if (UNITS[e.k].cat !== 'air') { const r = UNITS[e.k].r + 4; c.beginPath(); c.ellipse(e.rx, e.ry + 4, r, r * .72, 0, 0, 6.29); c.globalAlpha = .34; c.fillStyle = p.col; c.fill(); c.globalAlpha = .9; c.lineWidth = 1.6; c.strokeStyle = p.col; c.stroke(); c.globalAlpha = 1; } // حلقة بلون الجيش
+    drawUnit(c, e, e.rx, e.ry, p.fac, p.col); };
   ds.forEach(paint);
   for (const p of W.projs) { if (p.wait > 0 || !isVis(p.x, p.y)) continue; const ox = p.ox ?? p.x, oy = p.oy ?? p.y, x = ox + (p.x - ox) * al, y = oy + (p.y - oy) * al, a = Math.atan2(p.ty - p.sy, p.tx - p.sx), D = Math.hypot(p.tx - p.sx, p.ty - p.sy); const hi = p.w === 'blast' ? Math.sin(clamp(p.prog, 0, 1) * 3.14) * Math.min(95, D * .3) : 0; if (['blast', 'rocket', 'sam', 'aam', 'siege'].includes(p.w)) { if (Math.random() < .8) R.fx.push({ k: 'smoke', x, y: y - hi, r: 2.4, l: .45, m: .45 }); if (hi) { c.fillStyle = 'rgba(12,18,20,.3)'; c.fillRect(x - 2, y - 1, 5, 3); } c.save(); c.translate(x, y - hi); c.rotate(a); rr(c, -5, -1.7, 10, 3.4, 1.5, '#e9e4d2'); circ(c, -6, 0, 2.6, '#ffb457'); c.restore(); } else { c.strokeStyle = p.w === 'shell' ? '#ffd98a' : '#fff2c0'; c.lineWidth = p.w === 'shell' ? 3 : 1.5; const L = p.w === 'shell' ? 12 : 16; c.beginPath(); c.moveTo(x, y); c.lineTo(x - Math.cos(a) * L, y - Math.sin(a) * L); c.stroke(); } }
   air.sort((a, b) => a.ry - b.ry).forEach(paint); drawFx(c, dt);
-  for (const e of [...ds, ...air]) { const s = sel.has(e.id), full = e.hp >= e.max; if (isB(e)) { if (s || !full || e.done < 1) bar(c, e.x, e.y - e.h * TILE / 2 - (e.k === 'tower' ? 12 : 24), e.w * 24, 4, e.hp / e.max); if (e.o === 0 && (e.rep || damaged(e))) drawFix(c, e, ui.fix === e.id); } else { const y = e.ry - (UNITS[e.k].cat === 'air' ? 36 : 24); if (s || !full) bar(c, e.rx, y, 26, 3, e.hp / e.max); stars(c, e.rx, y - 7, e.rank); }
+  for (const e of [...ds, ...air]) { const s = sel.has(e.id), full = e.hp >= e.max; if (isB(e)) { if (s || !full || e.done < 1) bar(c, e.x, e.y - e.h * TILE / 2 - (e.k === 'tower' ? 12 : 24), e.w * 24, 4, e.hp / e.max, foe(0, e.o)); if (e.o === 0 && (e.rep || damaged(e))) drawFix(c, e, ui.fix === e.id); } else { const y = e.ry - (UNITS[e.k].cat === 'air' ? 36 : 24); if (s || !full) bar(c, e.rx, y, 26, 3, e.hp / e.max, foe(0, e.o)); stars(c, e.rx, y - 7, e.rank); }
     if (isB(e) && e.k !== 'house') stars(c, e.x, e.y - e.h * TILE / 2 - 20, e.rank);
     if (e.k === 'house' && e.o >= 0) { const y = e.y - e.h * 16 - 48; c.font = '700 13px "IBM Plex Sans Arabic",sans-serif'; c.textAlign = 'center'; rr(c, e.x - 19, y - 12, 38, 17, 4, '#10181ccc'); c.fillStyle = '#fff'; c.fillText(e.in.length + '/' + e.room, e.x, y + 1); stars(c, e.x, y - 18, Math.max(...e.in.map(m => m.rank || 0))); } }
   // إطار الهدف تحت المؤشر

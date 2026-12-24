@@ -57,13 +57,13 @@ const BLDS = {
 const FACTIONS = {
   us: {
     name: 'الأمريكيون', short: 'أمريكي', trait: 'أسرع وأبعد مدى، ومشاتهم يتمترسون',
-    speed: 1.1, range: 1.08, hp: 1, infCost: 1, vehCost: 1, infHp: 1, infDmg: 1, dig: true,
+    speed: 1.1, range: 1.08, hp: 1, infCost: 1, vehCost: 1, tnkCost: 1, tnkSpeed: 1.1, tnkHp: 1, infHp: 1, infDmg: 1, dig: true,
     colors: ['#2f7cc4', '#2fa8a0', '#7a78d6', '#5aa0e0'],
     units: { rifle: 'فرقة رماة', at: 'فريق مضاد للدروع', aa: 'فريق دفاع جوي', miner: 'عربة تعدين', scout: 'عربة استطلاع', tank: 'دبابة مناورة', lynx: 'دبابة خفيفة', sniper: 'دبابة قنص', guided: 'دبابة صواريخ موجهة', repair: 'عربة صيانة', arty: 'مدفع ذاتي الحركة', heli: 'مروحية هجومية', fighter: 'مقاتلة اعتراض', bomber: 'قاذفة سريعة' },
   },
   su: {
-    name: 'السوفييت', short: 'سوفيتي', trait: 'دروع أثقل، وجندي أضعف لكنه أرخص',
-    speed: .95, range: 1, hp: 1.15, infCost: .8, vehCost: 1.05, infHp: .85, infDmg: .85, dig: false,
+    name: 'السوفييت', short: 'سوفيتي', trait: 'دبابات أثقل وأبطأ وأغلى، وجندي أضعف وأرخص',
+    speed: .95, range: 1, hp: 1.15, infCost: .8, vehCost: 1.05, tnkCost: 1.2, tnkSpeed: .82, tnkHp: 1.32, infHp: .85, infDmg: .85, dig: false,
     colors: ['#cf3f31', '#dd8a2c', '#a83a6b', '#b5563a'],
     units: { rifle: 'فرقة مجندين', at: 'فريق قاذفات', aa: 'فريق صواريخ جوية', miner: 'قلّابة مناجم', scout: 'سيارة مدرعة', tank: 'دبابة ثقيلة', react: 'دبابة درع تفاعلي', quad: 'دبابة مدافع رشاشة', siege: 'دبابة حصار', repair: 'عربة ورشة', arty: 'راجمة صواريخ', heli: 'مروحية مدرعة', fighter: 'مقاتلة جبهة', bomber: 'قاذفة ثقيلة' },
   },
@@ -92,10 +92,13 @@ const SIZES = { s: 'صغيرة', m: 'متوسطة', l: 'كبيرة' };
 const RANK = { need: [1.5, 4, 8], dmg: [1, 1.25, 1.55, 2], hp: [1, 1.15, 1.3, 1.5], cd: [1, 1, 1.12, 1.3], range: [1, 1, 1.05, 1.1], name: ['', 'مدرّبة', 'خبيرة', 'نخبة'] };
 const INCOME = { hq: 8, depot: 4, point: 4 };
 const CAP = { base: 20, depot: 10, max: 60 };
+// الخصم يلعب بقواعد اللاعب نفسها: موارد البداية والأسعار والدخل وزمن الإنتاج. الصعوبة في السلوك فقط:
+// think سرعة القرار، first أول هجوم، gap الفاصل بين الهجمات، stay مدة بقاء الموجة،
+// wave حجم أول موجة، max أكبر موجة، army سقف الجيش، reach إلى أي حد يحتل النقاط القريبة منك
 const LEVELS = {
-  easy: { name: 'سهل', think: 2.6, income: .7, first: 330, wave: 5 },
-  normal: { name: 'متوسط', think: 1.5, income: 1, first: 230, wave: 7 },
-  hard: { name: 'صعب', think: .8, income: 1.35, first: 150, wave: 9 },
+  easy: { name: 'سهل', think: 3.2, first: 420, gap: 170, stay: 70, wave: 4, max: 10, army: 14, reach: .7 },
+  normal: { name: 'متوسط', think: 1.7, first: 300, gap: 180, stay: 60, wave: 6, max: 16, army: 24, reach: 1 },
+  hard: { name: 'صعب', think: .8, first: 160, gap: 65, stay: 200, wave: 9, max: 28, army: 60, reach: 9 },
 };
 
 if (typeof module !== 'undefined') Object.assign(globalThis, { TILE, T, PASS, DMG, UNITS, BLDS, FACTIONS, BNAMES, DESC, INCOME, CAP, LEVELS, ORE, SIZES, RANK });

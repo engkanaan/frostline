@@ -71,12 +71,12 @@ function gap(u, t) { // المسافة إلى حافة الهدف
 const rangeOf = e => (isB(e) ? BLDS[e.k].range : UNITS[e.k].range * (UNITS[e.k].dmg ? FACTIONS[G.players[e.o].fac].range : 1) * (e.dig >= 1 ? 1.25 : 1)) * TILE * RANK.range[e.rank || 0];
 const wpn = e => isB(e) ? BLDS[e.k].w8 : UNITS[e.k].w;
 const canHit = (e, t) => { const w = wpn(e); return !!w && DMG[w][armOf(t)] > 0; };
-const costOf = (p, k) => Math.round((UNITS[k] ? UNITS[k].cost * (FACTIONS[p.fac][UNITS[k].cat + 'Cost'] || 1) : BLDS[k].cost) / 5) * 5;
+const costOf = (p, k) => Math.round((UNITS[k] ? UNITS[k].cost * (FACTIONS[p.fac][(UNITS[k].tab || UNITS[k].cat) + 'Cost'] || 1) : BLDS[k].cost) / 5) * 5;
 const hasB = (o, k) => G.blds.some(b => b.o === o && b.k === k && b.done >= 1);
 const lockOf = (o, k) => { const d = UNITS[k] || BLDS[k]; if (d.fac && d.fac !== G.players[o].fac) return 'hq'; return [d.need, d.tech].find(t => t && !hasB(o, t)) || null; };
 
 function addUnit(o, k, x, y) {
-  const p = G.players[o], hp = Math.round(UNITS[k].hp * FACTIONS[p.fac][UNITS[k].cat === 'inf' ? 'infHp' : 'hp']), a = Math.atan2(W.size / 2 - y, W.size / 2 - x);
+  const p = G.players[o], hp = Math.round(UNITS[k].hp * FACTIONS[p.fac][UNITS[k].cat === 'inf' ? 'infHp' : UNITS[k].tab ? 'tnkHp' : 'hp']), a = Math.atan2(W.size / 2 - y, W.size / 2 - x);
   const u = { id: G.nid++, o, k, x, y, px: x, py: y, a, t: a, hp, max: hp, cd: 0, tg: 0, ord: null, hx: x, hy: y, kills: 0, xp: 0, rank: 0, dig: 0, pl: UNITS[k].plates || 0, wx: 0, wy: 0, wt: 0, stuck: 0, mv: 0 };
   G.units.push(u); W.byId.set(u.id, u); return u;
 }
@@ -345,7 +345,7 @@ function go(u, gx, gy, d, air) {
   const a = Math.atan2(u.wy - u.y, u.wx - u.x), tr = W.map.t[cellOf(u.x, u.y)];
   u.a = turn(u.a, a, d.cat === 'veh' ? .17 : .4);
   let off = Math.abs(Math.atan2(Math.sin(a - u.a), Math.cos(a - u.a)));
-  const sp = d.speed * FACTIONS[G.players[u.o].fac].speed * (!air && (tr === T.ROAD || tr === T.BRIDGE) ? 1.2 : 1) * DT * (d.cat === 'veh' ? Math.max(.12, 1 - off * .8) : 1), s = Math.min(sp, D);
+  const sp = d.speed * FACTIONS[G.players[u.o].fac][d.tab ? 'tnkSpeed' : 'speed'] * (!air && (tr === T.ROAD || tr === T.BRIDGE) ? 1.2 : 1) * DT * (d.cat === 'veh' ? Math.max(.12, 1 - off * .8) : 1), s = Math.min(sp, D);
   const ox = u.x, oy = u.y; shift(u, Math.cos(a) * s, Math.sin(a) * s, air); u.mv = 1; u.lm = G.time;
   if (Math.hypot(u.x - ox, u.y - oy) < sp * .3 || (D < 90 && u.near)) { u.stuck++; if (u.stuck % 25 === 24) { const j = (u.id * 7 + G.tick) % 6.28; shift(u, Math.cos(j) * 6, Math.sin(j) * 6, air); u.wt = 0; } if (u.stuck > 30 && D < 110 || u.stuck > 260) { u.stuck = 0; return true; } }
   return false;
@@ -461,7 +461,6 @@ function economy() {
     if (!p.alive) { p.rate = 0; continue; }
     let r = 0, c = 0, dep = 0; for (const b of G.blds) if (b.o === p.i && b.done >= 1) { if (b.k === 'hq') { r += INCOME.hq; c += CAP.base; } if (b.k === 'depot') { c += CAP.depot; if (++dep <= 4) r += INCOME.depot; } }
     for (const q of G.points) if (q.o === p.i) r += INCOME.point;
-    if (p.ai) r *= LEVELS[G.opt.level].income * (G.opt.ally ? [1, 1, .8, .68][G.opt.foes] : 1);
     p.rate = r; p.cap = Math.min(CAP.max, c); p.pop = 0;
   }
   for (const u of G.units) if (u.hp > 0) G.players[u.o].pop++;
@@ -502,10 +501,11 @@ function aiThink(p) {
   const next = PLAN.find(([k, n]) => cnt(k) < n && !lockOf(p.i, k)); let saving = 0;
   if (next && building(p.i) < 1) { const c = BLDS[next[0]].cost; if (p.money >= c) aiPlace(p, next[0], hq); else if (us.length >= 5) saving = c * .6; }
   // تدريب الوحدات
-  const n = k => us.filter(u => u.k === k).length + p.q[UNITS[k].cat].filter(q => q.k === k).length, buy = k => { if (p.money - saving >= costOf(p, k)) enqueue(p.i, k); };
+  const n = k => us.filter(u => u.k === k).length + p.q[UNITS[k].cat].filter(q => q.k === k).length, fight = us.filter(u => UNITS[u.k].dmg).length + p.q.inf.length + p.q.air.length + p.q.veh.filter(q => UNITS[q.k].dmg).length, buy = k => { if (UNITS[k].dmg && fight >= L.army * share) return; if (p.money - saving >= costOf(p, k)) enqueue(p.i, k); };
+  const share = G.opt.ally ? [1, 1, .7, .55][G.opt.foes] : 1; // المتحالفون يتقاسمون سقف الجيش فلا يتضاعف الضغط عليك
   const planes = us.filter(u => UNITS[u.k].plane);
   if (p.q.air.length < 1 && us.length >= 10) { // يدّخر للطيران حين يكبر الجيش
-    const k = hasB(p.i, 'airfield') && planes.length < 3 ? (n('bomber') <= n('fighter') ? 'bomber' : 'fighter') : ''; if (k && enqueue(p.i, k) === 'money') saving = Math.max(saving, costOf(p, k));
+    const k = hasB(p.i, 'airfield') && planes.length < 3 ? (n('bomber') <= n('fighter') ? 'bomber' : 'fighter') : ''; if (k && fight < L.army * share && enqueue(p.i, k) === 'money') saving = Math.max(saving, costOf(p, k));
   }
   const types = Object.keys(UNITS).filter(k => UNITS[k].tab === 'tnk' && !lockOf(p.i, k)), tanks = us.filter(u => UNITS[u.k].tab === 'tnk').length;
   const lim = G.opt.level === 'hard' ? 3 : 2;
@@ -519,7 +519,7 @@ function aiThink(p) {
   if (p.alert && p.alert.b && G.time - p.alert.t < 5) { const d = free.filter(u => !u.tg && dist(u, p.alert) < 34 * TILE); if (d.length) order(d.map(u => u.id), 'amove', p.alert.x, p.alert.y); }
   // احتلال نقاط الإمداد
   const idle = free.filter(u => !u.ord && !u.tg && ['rifle', 'scout'].includes(u.k));
-  const goals = G.points.map((q, i) => ({ q, i, x: (q.x + .5) * TILE, y: (q.y + .5) * TILE })).filter(g => (g.q.o < 0 || foe(p.i, g.q.o)) && !(M.sent[g.i] > G.time)).sort((a, b) => dist(a, hq) - dist(b, hq));
+  const goals = G.points.map((q, i) => ({ q, i, x: (q.x + .5) * TILE, y: (q.y + .5) * TILE })).filter(g => (g.q.o < 0 || foe(p.i, g.q.o)) && !(M.sent[g.i] > G.time) && dist(g, hq) < L.reach * Math.min(...G.blds.filter(b => b.k === 'hq' && foe(p.i, b.o)).map(b => dist(b, g)))).sort((a, b) => dist(a, hq) - dist(b, hq));
   for (const g of goals.slice(0, 2)) { const u = idle.sort((a, b) => dist(a, g) - dist(b, g)).shift(); if (!u) break; M.sent[g.i] = G.time + 30; order([u.id], 'amove', g.x, g.y); }
   // التحصّن في البيوت وحفر الخنادق
   const held = own.filter(b => b.k === 'house').reduce((s, b) => s + b.in.length, 0);
@@ -528,7 +528,8 @@ function aiThink(p) {
   // الهجوم على موجات
   const foes = G.blds.filter(b => foe(p.i, b.o)); if (!foes.length) return;
   const closest = c => foes.reduce((m, b) => { const s = dist(b, c) + (b.k === 'tower' ? 150 : 0); return s < m.s ? { s, b } : m; }, { s: 1e9 }).b;
-  if (G.time > M.atkAt && free.length >= M.wave) { const g = free.filter(u => u.k !== 'scout' || free.length > 14), t = closest(hq); for (const u of g) u.atk = 1; order(g.map(u => u.id), 'amove', t.x, t.y); M.wave = Math.min(M.wave + 3, 28); M.atkAt = G.time + 55; }
+  if (G.time > M.atkAt && free.length >= M.wave) { const g = free.filter(u => u.k !== 'scout' || free.length > 14), t = closest(hq); for (const u of g) u.atk = 1; order(g.map(u => u.id), 'amove', t.x, t.y); M.wave = Math.min(M.wave + 2, L.max); M.atkAt = G.time + L.gap; M.until = G.time + dist(hq, t) / 45 + L.stay; }
+  const wave = us.filter(u => u.atk); if (wave.length && (G.time > M.until || wave.length < 3)) { for (const u of wave) u.atk = 0; order(wave.map(u => u.id), 'move', hq.x, hq.y + 5 * TILE); } // تنسحب الموجة ولا تحاصر القاعدة بلا نهاية
   const lost = us.filter(u => u.atk && !u.ord && !u.tg); if (lost.length) { const t = closest(lost[0]); order(lost.map(u => u.id), 'amove', t.x, t.y); }
 }
 function aiPlace(p, k, hq) {
