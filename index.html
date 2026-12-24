@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>خط الصقيع</title>
-<meta name="claude:search" content="Frostline (خط الصقيع), an original Arabic real-time strategy game set in an alternate cold war. The player leads the Americans or the Soviets, picks one of four maps and one to three computer opponents, captures supply points, builds a base, and commands infantry, tanks, artillery and helicopters from above. Red and blue poster menu with a dark command console. Also: RTS, base building war game, لعبة استراتيجية.">
+<meta name="claude:search" content="Frostline (خط الصقيع), an original Arabic real-time strategy game set in an alternate cold war. The player leads the Americans or the Soviets, picks one of four maps and one to three computer opponents, mines gold, gems and diamonds, builds a base, garrisons houses, digs trenches, and commands infantry, tanks, artillery and aircraft from above. A development chart shows both armies before play. Red and blue poster menu with a dark command console. Also: RTS, base building war game, لعبة استراتيجية.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -17,15 +17,22 @@
   </header>
   <section id="setup">
     <div class="grp wide"><h2>الخريطة</h2><div id="maps" role="radiogroup" aria-label="الخريطة"></div></div>
+    <p class="wide key"><i style="background:#e8623f;border-radius:9px"></i>قاعدة <i style="background:#fff"></i>نقطة إمداد <i style="background:#f2c23e"></i>ذهب <i style="background:#e0508f"></i>جواهر <i style="background:#c4f3ff"></i>ألماس <i style="background:#b8604a"></i>بيت</p>
+    <div class="grp"><h2>حجم الخريطة</h2><div class="seg" id="size"></div></div>
     <div class="grp"><h2>عدد الخصوم</h2><div class="seg" id="foes"></div></div>
     <div class="grp"><h2>العلاقة بينهم</h2><div class="seg" id="ally"></div></div>
     <div class="grp"><h2>الصعوبة</h2><div class="seg" id="level"></div></div>
     <div class="grp"><h2>موارد البداية</h2><div class="seg" id="funds"></div></div>
     <div class="go"><button id="start">ابدأ المعركة</button><button id="resume" class="ghost" hidden>أكمل آخر معركة</button></div>
   </section>
+  <section id="techs">
+    <h2>خريطة التطوير</h2>
+    <p id="treeName"></p>
+    <ol id="tree"></ol>
+  </section>
   <section id="how">
     <h2>كيف تنتصر</h2>
-    <p>دمّر مقر القيادة لكل خصم، واحمِ مقرك. احتل نقاط الإمداد بالمشاة أو المركبات لترفع دخلك، ثم ابنِ الثكنة فالمصنع فمحطة الرصد لتفتح بقية الأسلحة. المعركة بأسلحة تقليدية فقط.</p>
+    <p>دمّر مقر القيادة لكل خصم، واحمِ مقرك. ابنِ مصهرًا لتجمع عرباته الذهب، ثم وجّهها إلى الجواهر فهي بضعف قيمته، وإلى الألماس فهو بثلاثة أضعافها. احتل نقاط الإمداد لدخل ثابت، وأدخل المشاة البيوت ليقاتلوا محميين. كل وحدة تدمّر ما يكفي من العدو تترقى حتى ثلاث نجوم. الأسلحة تقليدية فقط.</p>
     <div id="keys"></div>
   </section>
 </main>
