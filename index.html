@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>خط الصقيع</title>
+<meta name="claude:search" content="Frostline (خط الصقيع), an original Arabic real-time strategy game set in an alternate cold war. The player leads the Americans or the Soviets, picks one of four maps and one to three computer opponents, captures supply points, builds a base, and commands infantry, tanks, artillery and helicopters from above. Red and blue poster menu with a dark command console. Also: RTS, base building war game, لعبة استراتيجية.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Lalezar&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="menu">
+  <header>
+    <canvas id="hero" aria-hidden="true"></canvas>
+    <h1>خط الصقيع</h1>
+    <div id="facs" role="radiogroup" aria-label="اختر جيشك"></div>
+  </header>
+  <section id="setup">
+    <div class="grp wide"><h2>الخريطة</h2><div id="maps" role="radiogroup" aria-label="الخريطة"></div></div>
+    <div class="grp"><h2>عدد الخصوم</h2><div class="seg" id="foes"></div></div>
+    <div class="grp"><h2>العلاقة بينهم</h2><div class="seg" id="ally"></div></div>
+    <div class="grp"><h2>الصعوبة</h2><div class="seg" id="level"></div></div>
+    <div class="grp"><h2>موارد البداية</h2><div class="seg" id="funds"></div></div>
+    <div class="go"><button id="start">ابدأ المعركة</button><button id="resume" class="ghost" hidden>أكمل آخر معركة</button></div>
+  </section>
+  <section id="how">
+    <h2>كيف تنتصر</h2>
+    <p>دمّر مقر القيادة لكل خصم، واحمِ مقرك. احتل نقاط الإمداد بالمشاة أو المركبات لترفع دخلك، ثم ابنِ الثكنة فالمصنع فمحطة الرصد لتفتح بقية الأسلحة. المعركة بأسلحة تقليدية فقط.</p>
+    <div id="keys"></div>
+  </section>
+</main>
+
+<div id="game" hidden>
+  <canvas id="cv" tabindex="0" aria-label="ساحة المعركة"></canvas>
+  <div id="top">
+    <div id="cash"><b id="money">0</b><span id="rate"></span></div>
+    <div id="pop"></div><div id="foesBar"></div>
+    <div class="tools"><span id="clock"></span><button id="bSpeed" title="سرعة اللعبة">×1</button><button id="bSound" title="الصوت">الصوت</button><button id="bPause" title="إيقاف مؤقت (P)">إيقاف</button></div>
+  </div>
+  <div id="toast" role="status"></div>
+  <div id="console">
+    <canvas id="mini" width="320" height="320" aria-label="الخريطة المصغرة"></canvas>
+    <div id="info"></div>
+    <div id="build"><div id="tabs"></div><div id="cards"></div></div>
+    <div id="cmd"></div>
+  </div>
+  <div id="veil" hidden><div id="sheet"></div></div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/maps.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/render.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
