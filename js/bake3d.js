@@ -262,6 +262,9 @@ function lodeMesh(k, v, s) {
 // رسمة محسّنة إن وُجدت: n_gold_0 إلى n_gold_3 للصخور الكاملة، وn_gold_low لما بقي بعد الحفر
 function lode(k, v, s) {
   const low = s < 2, a = s && artOf(`n_${k}_${low ? 'low' : v % 4}`), key = `LD${k}${v}${s}${a ? 'a' : ''}`; let cv = CACHE.get(key); if (cv) return cv;
-  const o = [B3.kx, B3.SS]; B3.kx = .12; B3.SS = 3; try { cv = bake(a ? lodeMesh(k, low ? 1 : v % 4, low ? 1 : 3) : lodeMesh(k, v, s), 64, 60, a ? 2 : true); } finally { [B3.kx, B3.SS] = o; }
-  if (a) { const c = cv.getContext('2d'), q = 3 / a.s; c.imageSmoothingQuality = 'high'; c.drawImage(a.img, 96 - a.x * q, 90 - a.y * q, 512 * q, 512 * q); } CACHE.set(key, cv); return cv;
+  if (a) { // الظل من الرسمة نفسها: نسخة داكنة مضغوطة مائلة إلى جهة الظل
+    cv = mkc(192, 180); cv.W = 64; cv.H = 60; const c = cv.getContext('2d'), q = 3 / a.s, sh = mkc(192, 180), g = sh.getContext('2d'), draw = c => { c.imageSmoothingQuality = 'high'; c.drawImage(a.img, 96 - a.x * q, 90 - a.y * q, 512 * q, 512 * q); }; draw(g); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#0c1214'; g.fillRect(0, 0, 192, 180);
+    c.save(); c.globalAlpha = .1; for (let i = 1; i <= 6; i++) c.drawImage(sh, i * 2.2, i * 1.5); c.restore(); draw(c);
+  } else { const o = [B3.kx, B3.SS]; B3.kx = .12; B3.SS = 3; try { cv = bake(lodeMesh(k, v, s), 64, 60); } finally { [B3.kx, B3.SS] = o; } }
+  CACHE.set(key, cv); return cv;
 }
