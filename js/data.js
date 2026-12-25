@@ -39,18 +39,20 @@ const UNITS = {
   bomber: { cat: 'air', plane: 1, arm: 'air', cost: 1200, time: 22, hp: 400, speed: 185, range: 1, dmg: 125, cd: .17, w: 'blast', splash: 1.7, ammo: 4, sight: 8, r: 20, need: 'airfield' },
 };
 
+// sup طاقة ينتجها المبنى، use طاقة يستهلكها. عند العجز: المضادات الجوية تتوقف، والأبراج نصف سرعة، والبناء والإنتاج أبطأ
 const BLDS = {
-  hq: { w: 3, h: 3, cost: 0, time: 1, hp: 4500, sight: 9 },
+  hq: { w: 3, h: 3, sup: 40, cost: 0, time: 1, hp: 4500, sight: 9 },
+  power: { w: 2, h: 2, sup: 100, cost: 350, time: 9, hp: 750, sight: 5 },
   depot: { w: 2, h: 2, cost: 500, time: 12, hp: 800, sight: 5 },
-  barracks: { w: 2, h: 2, cost: 400, time: 10, hp: 900, sight: 6 },
-  smelter: { w: 3, h: 2, cost: 800, time: 15, hp: 1100, sight: 6 },
-  factory: { w: 3, h: 2, cost: 900, time: 18, hp: 1400, sight: 6, tech: 'barracks' },
-  tower: { w: 1, h: 1, cost: 450, time: 10, hp: 700, sight: 8, tech: 'barracks', range: 7, dmg: 28, cd: .9, w8: 'tower' },
-  sam: { w: 1, h: 1, cost: 550, time: 11, hp: 650, sight: 9, tech: 'barracks', range: 10, dmg: 46, cd: 1.5, w8: 'sam' },
-  radar: { w: 2, h: 2, cost: 600, time: 14, hp: 700, sight: 15, tech: 'factory' },
-  helipad: { w: 2, h: 2, cost: 1000, time: 18, hp: 900, sight: 6, tech: 'radar' },
-  airfield: { w: 3, h: 2, cost: 1100, time: 20, hp: 1000, sight: 7, tech: 'radar' },
-  lab: { w: 2, h: 2, cost: 1200, time: 20, hp: 800, sight: 6, tech: 'radar' },
+  barracks: { w: 2, h: 2, use: 10, cost: 400, time: 10, hp: 900, sight: 6 },
+  smelter: { w: 3, h: 2, use: 20, cost: 800, time: 15, hp: 1100, sight: 6 },
+  factory: { w: 3, h: 2, use: 25, cost: 900, time: 18, hp: 1400, sight: 6, tech: 'barracks' },
+  tower: { w: 1, h: 1, use: 15, cost: 450, time: 10, hp: 700, sight: 8, tech: 'barracks', range: 7, dmg: 28, cd: .9, w8: 'tower' },
+  sam: { w: 1, h: 1, use: 25, cost: 550, time: 11, hp: 650, sight: 9, tech: 'barracks', range: 10, dmg: 46, cd: 1.5, w8: 'sam' },
+  radar: { w: 2, h: 2, use: 30, cost: 600, time: 14, hp: 700, sight: 15, tech: 'factory' },
+  helipad: { w: 2, h: 2, use: 25, cost: 1000, time: 18, hp: 900, sight: 6, tech: 'radar' },
+  airfield: { w: 3, h: 2, use: 30, cost: 1100, time: 20, hp: 1000, sight: 7, tech: 'radar' },
+  lab: { w: 2, h: 2, use: 40, cost: 1200, time: 20, hp: 800, sight: 6, tech: 'radar' },
   house: { w: 2, h: 2, cost: 0, time: 1, hp: 1000, sight: 8, neutral: 1 },
 };
 
@@ -58,20 +60,25 @@ const FACTIONS = {
   us: {
     name: 'الأمريكيون', short: 'أمريكي', trait: 'أسرع وأبعد مدى، ومشاتهم يتمترسون',
     speed: 1.1, range: 1.08, hp: 1, infCost: 1, vehCost: 1, tnkCost: 1, tnkSpeed: 1.1, tnkHp: 1, infHp: 1, infDmg: 1, dig: true,
+    bn: { power: 'محطة توربينات' },
     colors: ['#2f7cc4', '#2fa8a0', '#7a78d6', '#5aa0e0'],
     units: { rifle: 'فرقة رماة', at: 'فريق مضاد للدروع', aa: 'فريق دفاع جوي', miner: 'عربة تعدين', scout: 'عربة استطلاع', tank: 'دبابة مناورة', lynx: 'دبابة خفيفة', sniper: 'دبابة قنص', guided: 'دبابة صواريخ موجهة', repair: 'عربة صيانة', arty: 'مدفع ذاتي الحركة', heli: 'مروحية هجومية', fighter: 'مقاتلة اعتراض', bomber: 'قاذفة سريعة' },
   },
   su: {
     name: 'السوفييت', short: 'سوفيتي', trait: 'دبابات أثقل وأبطأ وأغلى، وجندي أضعف وأرخص',
-    speed: .95, range: 1, hp: 1.15, infCost: .8, vehCost: 1.05, tnkCost: 1.2, tnkSpeed: .82, tnkHp: 1.32, infHp: .85, infDmg: .85, dig: false,
+    speed: .95, range: 1, hp: 1.15, infCost: .8, vehCost: 1.05, tnkCost: 1.15, tnkSpeed: .84, tnkHp: 1.36, infHp: .85, infDmg: .85, dig: false,
+    bn: { power: 'محطة حرارية' },
     colors: ['#cf3f31', '#dd8a2c', '#a83a6b', '#b5563a'],
     units: { rifle: 'فرقة مجندين', at: 'فريق قاذفات', aa: 'فريق صواريخ جوية', miner: 'قلّابة مناجم', scout: 'سيارة مدرعة', tank: 'دبابة ثقيلة', react: 'دبابة درع تفاعلي', quad: 'دبابة مدافع رشاشة', siege: 'دبابة حصار', repair: 'عربة ورشة', arty: 'راجمة صواريخ', heli: 'مروحية مدرعة', fighter: 'مقاتلة جبهة', bomber: 'قاذفة ثقيلة' },
   },
 };
 
-const BNAMES = { hq: 'مقر القيادة', depot: 'مستودع إمداد', barracks: 'ثكنة', smelter: 'مصهر معادن', house: 'بيت', factory: 'مصنع مركبات', tower: 'برج دفاع', sam: 'بطارية دفاع جوي', airfield: 'قاعدة جوية', radar: 'محطة رادار', lab: 'مركز أبحاث', helipad: 'مهبط مروحيات' };
+const POWER = { build: .4, make: .5, tower: .5 }; // السرعة عند عجز الطاقة
+const BNAMES = { power: 'محطة طاقة', hq: 'مقر القيادة', depot: 'مستودع إمداد', barracks: 'ثكنة', smelter: 'مصهر معادن', house: 'بيت', factory: 'مصنع مركبات', tower: 'برج دفاع', sam: 'بطارية دفاع جوي', airfield: 'قاعدة جوية', radar: 'محطة رادار', lab: 'مركز أبحاث', helipad: 'مهبط مروحيات' };
 
+const bname = (k, fac) => (fac && FACTIONS[fac].bn[k]) || BNAMES[k];
 const DESC = {
+  power: 'تغذي المباني، ومن دونها تتوقف المضادات ويبطؤ البناء',
   rifle: 'فعّالة ضد المشاة وتحتل نقاط الإمداد', at: 'ضد الدروع، ويصيب المروحيات بضرر أقل', aa: 'صواريخ محمولة ضد الطائرات والمروحيات فقط', miner: 'تجمع المعادن وتعيدها إلى المصهر وحدها',
   smelter: 'يحوّل المعادن إلى موارد، ومعه عربة مجانية', house: 'يدخله المشاة ويطلقون النار منه', scout: 'سريعة وترى بعيدًا',
   tank: 'عماد الهجوم البري', lynx: 'سريعة، وتطلق ستار دخان يحميها حين تتضرر', sniper: 'مدى بعيد، وضررها أعلى 50% وهي ثابتة', guided: 'صواريخ تصيب الدروع والطيران من بعيد',
@@ -101,4 +108,4 @@ const LEVELS = {
   hard: { name: 'صعب', think: .8, first: 160, gap: 65, stay: 200, wave: 9, max: 28, army: 60, reach: 9 },
 };
 
-if (typeof module !== 'undefined') Object.assign(globalThis, { TILE, T, PASS, DMG, UNITS, BLDS, FACTIONS, BNAMES, DESC, INCOME, CAP, LEVELS, ORE, SIZES, RANK });
+if (typeof module !== 'undefined') Object.assign(globalThis, { TILE, T, PASS, DMG, UNITS, BLDS, FACTIONS, BNAMES, DESC, INCOME, CAP, LEVELS, ORE, SIZES, RANK, POWER, bname });

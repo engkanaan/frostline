@@ -71,6 +71,14 @@ h2{font-size:17px;font-weight:700;margin-bottom:8px}
 #cash b{font-size:20px;font-variant-numeric:tabular-nums}
 #rate{color:#a5dc8c;font-size:14px}
 #pop{font-size:15px}
+#power{font-size:15px}
+#power>i{width:46px;height:8px;border-radius:4px;background:#0d1518;overflow:hidden;display:block}
+#power>i>i{display:block;height:100%;background:#ffd65a}
+#power.low{background:#7d241a}
+#power.low>i>i{background:#ff9a86}
+#cards .pw{position:absolute;top:4px;inset-inline-end:6px;font-style:normal;font-size:13px;color:#cfd9d8;display:flex;align-items:center;gap:3px;font-variant-numeric:tabular-nums}
+#cards .pw::before{content:'';width:8px;height:13px;background:#ffd65a;clip-path:polygon(60% 0,0 58%,45% 58%,35% 100%,100% 40%,55% 40%)}
+#cards .pw.up{color:#a5dc8c}
 #foesBar i{width:14px;height:14px;border-radius:3px;display:inline-block}
 #foesBar i.out{opacity:.25}
 .tools{margin-inline-start:auto;pointer-events:auto;padding:4px 8px!important}
@@ -140,7 +148,7 @@ h2{font-size:17px;font-weight:700;margin-bottom:8px}
  #build{grid-column:1/-1}
  #cmd{grid-column:1/-1;grid-row:2;display:flex;overflow-x:auto}
  #cmd button{flex:none;min-height:40px}
- #clock,#foesBar{display:none!important}
+ #clock,#foesBar,#power>i{display:none!important}
  #toast{top:100px}
  #top{gap:6px;padding:6px}
  #top>*{padding:3px 8px}

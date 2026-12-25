@@ -51,7 +51,9 @@ function loadGame(s) {
   G = s.g; const map = buildMap(G.opt.map, G.opt.size), old = !G.gold; map.points = G.points;
   if (old) { G.gold = map.gold; G.trench = []; for (const p of G.players) { p.gavg = 0; p.stats.mined = 0; } } // معركة محفوظة قبل إضافة المعادن
   initWorld(map); if (old) { map.houses = map.houses.filter(h => !G.blds.some(b => b.tx < h.x + h.w + 1 && b.tx + b.w + 1 > h.x && b.ty < h.y + h.h + 1 && b.ty + b.h + 1 > h.y)); addHouses(map); }
-  for (let i = 0; i < W.seen.length; i++) W.seen[i] = +s.seen[i]; economy(); updateFog();
+  for (let i = 0; i < W.seen.length; i++) W.seen[i] = +s.seen[i];
+  const noPw = G.players.filter(p => p.sup === undefined); economy(); for (const p of noPw) { p.bonus = Math.max(0, p.use - p.sup); } // معركة محفوظة قبل إضافة الطاقة: لا تنطفئ قاعدتها
+  economy(); updateFog();
 }
 
 // ---------- أدوات ----------
@@ -374,10 +376,11 @@ function mend(b) {
 function stepBld(b) {
   if (b.k === 'house') { if (b.o >= 0) mend(b); return stepHouse(b); }
   const d = BLDS[b.k], p = G.players[b.o];
-  if (b.done < 1) { b.done = Math.min(1, b.done + DT / d.time); b.hp = Math.min(b.max, b.hp + b.max * .85 * DT / d.time); if (b.done >= 1) { W.ev.push({ t: 'built', o: b.o, k: b.k, x: b.x, y: b.y }); if (b.k === 'smelter') { const [x, y] = dock(b); addUnit(b.o, 'miner', (x + .5) * TILE, (y + .5) * TILE); } economy(); } return; }
+  if (b.done < 1) { const q = DT / d.time * (p.low && b.k !== 'power' ? POWER.build : 1); b.done = Math.min(1, b.done + q); b.hp = Math.min(b.max, b.hp + b.max * .85 * q); if (b.done >= 1) { W.ev.push({ t: 'built', o: b.o, k: b.k, x: b.x, y: b.y }); if (b.k === 'smelter') { const [x, y] = dock(b); addUnit(b.o, 'miner', (x + .5) * TILE, (y + .5) * TILE); } economy(); } return; }
   mend(b);
   if (!d.dmg) return;
-  elite(b); b.cd -= DT; let t = b.tg && get(b.tg); const R = rangeOf(b);
+  elite(b); if (p.low && b.k === 'sam') { b.tg = 0; return; }
+  b.cd -= DT * (p.low ? POWER.tower : 1); let t = b.tg && get(b.tg); const R = rangeOf(b);
   if (!t || t.hp <= 0 || gap(b, t) > R) { b.tg = (G.tick + b.id) % 6 === 0 ? acquire(b, R) : 0; t = b.tg && get(b.tg); }
   if (t) { const a = Math.atan2(t.y - b.y, t.x - b.x); b.t = turn(b.t, a, .25); if (b.cd <= 0 && Math.abs(turn(b.t, a, .01) - b.t) < .02) fire(b, t, d); }
 }
@@ -387,7 +390,7 @@ function fire(e, t, d, occ) { // occ: جندي يطلق من داخل بيت
   const rk = e.rank || 0, inf = d.cat === 'inf'; e.cd = d.cd / RANK.cd[rk] * (.92 + Math.random() * .16);
   const w = wpn(e), L = occ ? occ.L : isB(e) ? 16 : d.r + 6, vet = RANK.dmg[rk] * (inf ? FACTIONS[G.players[e.o].fac].infDmg : 1) * (e.dig >= 1 ? 1.3 : 1) * (d.aim && G.time - (e.lm || 0) > 1.5 ? 1.5 : 1);
   const salvo = e.k === 'arty' && G.players[e.o].fac === 'su' ? 4 : 1, x = e.x + Math.cos(e.t) * L, y = e.y + Math.sin(e.t) * L;
-  W.ev.push({ t: 'shot', w, x, y, a: e.t, k: e.k });
+  W.ev.push({ t: 'shot', w, x, y, a: e.t, k: e.k, su: G.players[e.o].fac === 'su' });
   for (let i = 0; i < salvo; i++) {
     const sp = { bullet: 900, tower: 800, shell: 620, aam: 540, flak: 850, siege: 480, rocket: 380, sam: 460, blast: 300 }[w], j = salvo > 1 ? 34 : 0, tx = t.x + (Math.random() - .5) * j * 2, ty = t.y + (Math.random() - .5) * j * 2;
     W.projs.push({ w, x, y, sx: x, sy: y, tx, ty, id: w === 'blast' ? 0 : t.id, src: e.id, o: e.o, dmg: d.dmg * vet / salvo * (salvo > 1 ? 1.15 : 1), sp, spl: d.splash || (d.tab === 'tnk' && w === 'shell' && rk >= 3 ? 1 : 0), oi: occ ? occ.i : -1, wait: i * .14, k: e.k, prog: 0 });
@@ -410,6 +413,7 @@ function hurt(t, p, f) {
   if (t.in && t.in.length) { const i = Math.random() * t.in.length | 0, m = t.in[i]; m.hitAt = G.time; m.hp -= p.dmg * f * DMG[p.w].inf * .3; if (m.hp <= 0) { t.in.splice(i, 1); credit(who, costOf(pl, m.k), s); pl.stats.lost++; G.players[p.o].stats.kills++; if (!t.in.length && t.hp > 0) { t.o = -1; t.rep = false; return; } } }
   if (!pl.alert || G.time - pl.alert.t > 1) { const b = isB(t) && t.k !== 'house' || t.k === 'miner'; pl.alert = { x: t.x, y: t.y, t: G.time, b }; if (t.o === 0) W.ev.push({ t: 'alert', x: t.x, y: t.y, b, k: t.k }); }
   if (!isB(t) && UNITS[t.k].dmg && !t.tg && !t.ord && s && s.hp > 0 && canHit(t, s) && dist(t, s) < 13 * TILE) t.tg = s.id;
+  if (t.k === 'house' || !isB(t) && UNITS[t.k].cat === 'inf') yell(t, p, x);
   if (t.hp <= 0) { if (t.k !== 'house') credit(who, isB(t) ? BLDS[t.k].cost || 2000 : costOf(pl, t.k), s); kill(t, p.o); }
 }
 // ثلاث نجوم: الجنود يتعافون والآليات والأبراج تُصلح نفسها، أسرع بعد 5 ثوانٍ بلا إصابة
@@ -424,6 +428,13 @@ function guard(t, p) {
   if (d.smoke) { if (t.hp < t.max * .6 && !(t.smk > G.time - 18)) { t.smk = G.time; W.ev.push({ t: 'smoke', x: t.x, y: t.y }); } if (G.time - t.smk < 4) m = .4; }
   if (d.plates && t.pl >= 1 && !['bullet', 'flak', 'tower'].includes(p.w)) { t.pl--; m *= .25; W.ev.push({ t: 'plate', x: t.x, y: t.y }); }
   return m;
+}
+// ضغط القتال: يرتفع مع كل إصابة ويهدأ مع الوقت، وعنده يصيح الجنود
+function yell(t, p, x) {
+  t.sup = Math.max(0, (t.sup || 0) - (G.time - (t.st || 0)) * .1) + Math.min(.5, x / t.max * 1.8); t.st = G.time;
+  if (t.hp <= 0 || t.sup < .4 || t.yt > G.time) return; t.yt = G.time + 7 + (t.id % 5);
+  let foes = 0, pals = 0; near(t.x, t.y, 8 * TILE, u => { if (UNITS[u.k].dmg) foe(t.o, u.o) ? foes++ : pals++; });
+  W.ev.push({ t: 'yell', o: t.o, x: t.x, y: t.y, id: t.id, why: t.in ? 'house' : t.hp < t.max * .35 ? 'low' : p.k === 'bomber' || p.w === 'aam' ? 'air' : p.w === 'blast' || p.w === 'siege' ? 'arty' : foes > pals * 1.8 ? 'many' : 'fire' });
 }
 function credit(e, val, at) { // خبرة القتال والنجوم
   if (!e || !at || e.hp <= 0) return; e.kills = (e.kills || 0) + 1; e.xp = (e.xp || 0) + val; e.rank = e.rank || 0; const c = (UNITS[e.k] || BLDS[e.k]).cost;
@@ -459,22 +470,28 @@ function points(dt) {
 function economy() {
   for (const p of G.players) {
     if (!p.alive) { p.rate = 0; continue; }
-    let r = 0, c = 0, dep = 0; for (const b of G.blds) if (b.o === p.i && b.done >= 1) { if (b.k === 'hq') { r += INCOME.hq; c += CAP.base; } if (b.k === 'depot') { c += CAP.depot; if (++dep <= 4) r += INCOME.depot; } }
+    let r = 0, c = 0, dep = 0, sup = p.bonus || 0, use = 0; for (const b of G.blds) if (b.o === p.i && b.done >= 1) { sup += BLDS[b.k].sup || 0; use += BLDS[b.k].use || 0; if (b.k === 'hq') { r += INCOME.hq; c += CAP.base; } if (b.k === 'depot') { c += CAP.depot; if (++dep <= 4) r += INCOME.depot; } }
     for (const q of G.points) if (q.o === p.i) r += INCOME.point;
+    const was = p.low; p.sup = sup; p.use = use; p.low = use > sup; if (p.i === 0 && was !== undefined && was !== p.low) W.ev.push({ t: 'power', low: p.low });
     p.rate = r; p.cap = Math.min(CAP.max, c); p.pop = 0;
   }
   for (const u of G.units) if (u.hp > 0) G.players[u.o].pop++;
   for (const b of G.blds) if (b.in && b.o >= 0) G.players[b.o].pop += b.in.length;
+}
+// الوحدات الجديدة تصطف صفوفًا عند نقطة التوجه بدل أن تتكدس فيها
+function lineUp(u, f) {
+  const r = f.rally, i = f.rn = (f.rn || 0) + 1, a = Math.atan2(r.y - f.y, r.x - f.x), k = (i - 1) % 6, c = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 38, back = ((i - 1) / 6 | 0) % 4 * 40;
+  if (u.k === 'miner') setGoal(u, 'amove', r.x, r.y); else setGoal(u, 'amove', r.x - Math.cos(a) * back - Math.sin(a) * c, r.y - Math.sin(a) * back + Math.cos(a) * c);
 }
 function production() {
   for (const p of G.players) {
     if (!p.alive) continue; p.money += p.rate * DT;
     for (const c in p.q) {
       const it = p.q[c][0]; if (!it) continue; const d = UNITS[it.k], fs = G.blds.filter(b => b.o === p.i && b.k === d.need && b.done >= 1); if (!fs.length) { p.money += it.c; p.q[c].shift(); continue; }
-      it.t += DT / d.time * (1 + (fs.length - 1) * .5); if (it.t < 1) continue; it.t = 1; if (p.pop >= p.cap) continue;
+      it.t += DT / d.time * (p.low ? POWER.make : 1) * (1 + (fs.length - 1) * .5); if (it.t < 1) continue; it.t = 1; if (p.pop >= p.cap) continue;
       const f = fs.find(b => b.pri) || fs[fs.length - 1], [x, y] = nearestFree(Math.floor(f.x / TILE), f.ty + f.h); p.q[c].shift(); p.pop++; p.stats.made++;
       const u = d.cat === 'air' ? Object.assign(addUnit(p.i, it.k, f.x, f.y), d.plane ? { land: 1, pad: f.id, ammo: d.ammo } : {}) : addUnit(p.i, it.k, (x + .5) * TILE, (y + .5) * TILE);
-      if (d.plane) { /* تنتظر الأوامر في القاعدة */ } else if (f.rally) setGoal(u, 'amove', f.rally.x, f.rally.y); else setGoal(u, 'move', (x + .5) * TILE + (u.id % 5 - 2) * 24, (y + 1.6 + u.id % 2) * TILE);
+      if (d.plane) { /* تنتظر الأوامر في القاعدة */ } else if (f.rally) lineUp(u, f); else setGoal(u, 'move', (x + .5) * TILE + (u.id % 5 - 2) * 24, (y + 1.6 + u.id % 2) * TILE);
       W.ev.push({ t: 'made', o: p.i, k: it.k });
     }
   }
@@ -487,18 +504,20 @@ function updateFog() {
   const { vis, seen, n } = W; vis.fill(0);
   const see = (x, y, r) => { const cx = x / TILE | 0, cy = y / TILE | 0; for (const [a, b] of disc(r)) { const X = cx + a, Y = cy + b; if (X >= 0 && Y >= 0 && X < n && Y < n) { const i = Y * n + X; vis[i] = 1; seen[i] = 1; } } };
   for (const u of G.units) if (u.o === 0 && u.hp > 0) see(u.x, u.y, UNITS[u.k].sight);
-  for (const b of G.blds) if (b.o === 0) see(b.x, b.y, b.done < 1 ? 3 : BLDS[b.k].sight);
+  for (const b of G.blds) if (b.o === 0) see(b.x, b.y, b.done < 1 ? 3 : b.k === 'radar' && G.players[0].low ? 5 : BLDS[b.k].sight);
   for (const q of G.points) if (q.o === 0) see((q.x + .5) * TILE, (q.y + .5) * TILE, 4);
   for (const b of G.blds) if (!b.seen) for (let y = 0; y < b.h && !b.seen; y++) for (let x = 0; x < b.w; x++) if (vis[(b.ty + y) * n + b.tx + x]) { b.seen = true; break; }
 }
 
 // ---------- الذكاء الاصطناعي ----------
-const PLAN = [['barracks', 1], ['smelter', 1], ['depot', 1], ['factory', 1], ['tower', 1], ['depot', 2], ['radar', 1], ['sam', 1], ['tower', 2], ['lab', 1], ['airfield', 1], ['helipad', 1], ['smelter', 2], ['depot', 3], ['factory', 2], ['sam', 3], ['tower', 4], ['barracks', 2], ['depot', 4], ['tower', 6]];
+const PLAN = [ // الطاقة تُبنى تلقائيًا حين يحتاجها المبنى التالي
+  ['barracks', 1], ['smelter', 1], ['depot', 1], ['factory', 1], ['tower', 1], ['depot', 2], ['radar', 1], ['sam', 1], ['tower', 2], ['lab', 1], ['airfield', 1], ['helipad', 1], ['smelter', 2], ['depot', 3], ['factory', 2], ['sam', 3], ['tower', 4], ['barracks', 2], ['depot', 4], ['tower', 6]];
 function aiThink(p) {
   const L = LEVELS[G.opt.level], M = p.mind, own = G.blds.filter(b => b.o === p.i), us = G.units.filter(u => u.o === p.i && u.hp > 0), hq = own.find(b => b.k === 'hq'); if (!hq) return;
   const cnt = k => own.filter(b => b.k === k).length;
   for (const b of own) if (b.done >= 1 && b.hp < b.max * .7 && p.money > 200) b.rep = true;
-  const next = PLAN.find(([k, n]) => cnt(k) < n && !lockOf(p.i, k)); let saving = 0;
+  let next = PLAN.find(([k, n]) => cnt(k) < n && !lockOf(p.i, k)), saving = 0;
+  const sup = own.reduce((s, b) => s + (BLDS[b.k].sup || 0), p.bonus || 0), use = own.reduce((s, b) => s + (BLDS[b.k].use || 0), next ? BLDS[next[0]].use || 0 : 0); if (use > sup) next = ['power', 1];
   if (next && building(p.i) < 1) { const c = BLDS[next[0]].cost; if (p.money >= c) aiPlace(p, next[0], hq); else if (us.length >= 5) saving = c * .6; }
   // تدريب الوحدات
   const n = k => us.filter(u => u.k === k).length + p.q[UNITS[k].cat].filter(q => q.k === k).length, fight = us.filter(u => UNITS[u.k].dmg).length + p.q.inf.length + p.q.air.length + p.q.veh.filter(q => UNITS[q.k].dmg).length, buy = k => { if (UNITS[k].dmg && fight >= L.army * share) return; if (p.money - saving >= costOf(p, k)) enqueue(p.i, k); };
@@ -512,7 +531,7 @@ function aiThink(p) {
   if (p.q.inf.length < lim && n('rifle') + n('at') < 16) buy(G.units.some(u => UNITS[u.k].cat === 'air' && foe(p.i, u.o)) && n('aa') < 4 ? 'aa' : n('rifle') <= n('at') * 1.5 ? 'rifle' : 'at');
   if (p.q.veh.length < lim) buy(hasB(p.i, 'smelter') && n('miner') < 2 * cnt('smelter') ? 'miner' : n('scout') < 2 ? 'scout' : tanks > 3 && !n('repair') ? 'repair' : hasB(p.i, 'radar') && n('arty') < tanks * .3 ? 'arty' : types[Math.random() * types.length | 0]);
   const raid = planes.filter(u => u.k === 'bomber' && u.land && !u.ord && u.ammo >= UNITS.bomber.ammo);
-  if (raid.length && G.time > M.atkAt * .5) { const ts = G.blds.filter(b => foe(p.i, b.o) && b.done >= 1).sort((a, b) => ({ smelter: 0, sam: 1, tower: 1 }[a.k] ?? 2) - ({ smelter: 0, sam: 1, tower: 1 }[b.k] ?? 2)), t = ts[Math.random() * Math.min(5, ts.length) | 0]; if (t) order(raid.map(u => u.id), 'atk', 0, 0, t.id); }
+  if (raid.length && G.time > M.atkAt * .5) { const ts = G.blds.filter(b => foe(p.i, b.o) && b.done >= 1).sort((a, b) => ({ power: 0, smelter: 0, sam: 1, tower: 1 }[a.k] ?? 2) - ({ power: 0, smelter: 0, sam: 1, tower: 1 }[b.k] ?? 2)), t = ts[Math.random() * Math.min(5, ts.length) | 0]; if (t) order(raid.map(u => u.id), 'atk', 0, 0, t.id); }
   if (p.q.air.length < 1 && hasB(p.i, 'helipad') && n('heli') < 5) buy('heli');
   // الدفاع عن القاعدة
   const free = us.filter(u => UNITS[u.k].dmg && !UNITS[u.k].plane && !u.atk);

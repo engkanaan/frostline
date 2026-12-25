@@ -4,8 +4,8 @@ const $ = i => document.getElementById(i), el = (h) => { const t = document.crea
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('frostline.' + k)); } catch { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem('frostline.' + k) : localStorage.setItem('frostline.' + k, JSON.stringify(v)); } catch {} } };
 const opt = Object.assign({ fac: 'us', map: 'pine', size: 'm', foes: 1, ally: true, level: 'normal', funds: 1500 }, store.get('opt'));
 const ui = { sel: [], box: null, place: null, ptx: 0, pty: 0, mode: null, tab: 'bld', hover: 0, calm: matchMedia('(prefers-reduced-motion:reduce)').matches };
-let running = false, paused = false, speed = 1, acc = 0, last = 0, groups = {}, keys = new Set(), edge = null, sound = store.get('sound') !== false, touchBox = false, uiT = 0, saveT = 0, raf = 0;
-const KEYS = [['تحديد مجموعة', 'اسحب مربعًا بالزر الأيسر'], ['تحديد كل النوع نفسه', 'نقرتان على وحدة'], ['تقدّم أو هجوم', 'نقرة يسرى على المكان أو العدو'], ['إلغاء التحديد', 'الزر الأيمن أو Esc'], ['انسحاب دون توقف للقتال', 'R ثم نقرة'], ['تمترس المشاة الأمريكيين', 'D'], ['دخول بيت', 'حدد المشاة ثم انقر البيت'], ['توجيه عربة التعدين', 'حددها ثم انقر المعدن'], ['إصلاح مبنى', 'انقر علامة المفتاح فوقه'], ['إصلاح كل المباني', 'F'], ['توقف', 'S'], ['كل الجيش', 'E'], ['حفظ مجموعة واستدعاؤها', 'Ctrl+1 ثم 1'], ['تحريك الشاشة', 'الأسهم أو حافة الشاشة'], ['تقريب وإبعاد', 'عجلة الفأرة أو + و −'], ['العودة إلى المقر', 'المسافة'], ['نقطة تجمع المباني', 'اختر المبنى ثم الزر الأيمن'], ['على الجوال', 'إصبع للتحريك، إصبعان للتقريب']];
+let running = false, paused = false, speed = 1, acc = 0, last = 0, groups = {}, keys = new Set(), edge = null, touchBox = false, uiT = 0, saveT = 0, raf = 0;
+const KEYS = [['تحديد مجموعة', 'اسحب مربعًا بالزر الأيسر'], ['تحديد كل النوع نفسه', 'نقرتان على وحدة'], ['تقدّم أو هجوم', 'نقرة يسرى على المكان أو العدو'], ['إلغاء التحديد', 'الزر الأيمن أو Esc'], ['انسحاب دون توقف للقتال', 'R ثم نقرة'], ['تمترس المشاة الأمريكيين', 'D'], ['دخول بيت', 'حدد المشاة ثم انقر البيت'], ['توجيه عربة التعدين', 'حددها ثم انقر المعدن'], ['إصلاح مبنى', 'انقر علامة المفتاح فوقه'], ['إصلاح كل المباني', 'F'], ['توقف', 'S'], ['كل الجيش', 'E'], ['حفظ مجموعة واستدعاؤها', 'Ctrl+1 ثم 1'], ['تحريك الشاشة', 'الأسهم أو حافة الشاشة'], ['تقريب وإبعاد', 'عجلة الفأرة أو + و −'], ['العودة إلى المقر', 'المسافة'], ['نقطة توجه الوحدات', 'انقر الثكنة أو المصنع ثم المكان'], ['على الجوال', 'إصبع للتحريك، إصبعان للتقريب']];
 
 // ---------- القائمة ----------
 $('facs').innerHTML = ['us', 'su'].map(f => `<button role="radio" data-v="${f}"><b>${FACTIONS[f].name}</b><span>${FACTIONS[f].trait}</span><i></i></button>`).join('');
@@ -21,8 +21,8 @@ let treeFac = '';
 function paintTree() {
   if (treeFac === opt.fac) return; treeFac = opt.fac; const F = FACTIONS[opt.fac], col = F.colors[0], num = v => Math.round(v * 10) / 10;
   $('treeName').textContent = F.name + ': ' + F.trait;
-  $('tree').replaceChildren(...['barracks', 'smelter', 'factory', 'radar', 'lab', 'helipad', 'airfield', 'tower', 'sam', 'depot'].map(k => {
-    const b = BLDS[k], row = el(`<li><div class="bl"><div><b>${BNAMES[k]}</b><span>${b.cost}${b.tech ? '، يتطلب ' + BNAMES[b.tech] : '، متاح من البداية'}</span></div></div><div class="un"></div></li>`); row.firstChild.prepend(icon(k, opt.fac, col));
+  $('tree').replaceChildren(...['power', 'barracks', 'smelter', 'factory', 'radar', 'lab', 'helipad', 'airfield', 'tower', 'sam', 'depot'].map(k => {
+    const b = BLDS[k], row = el(`<li><div class="bl"><div><b>${bname(k, opt.fac)}</b><span>${b.cost}${b.sup ? `، ينتج ${b.sup} طاقة` : b.use ? `، يستهلك ${b.use} طاقة` : ''}${b.tech ? '، يتطلب ' + BNAMES[b.tech] : '، متاح من البداية'}</span></div></div><div class="un"></div></li>`); { const cv = mkc(144, 96), f = opt.fac; row.firstChild.prepend(cv); bakeSoon(() => cv.getContext('2d').drawImage(icon(k, f, col), 0, 0)); }
     const us = Object.keys(UNITS).filter(u => (!UNITS[u].fac || UNITS[u].fac === opt.fac) && (UNITS[u].tech || UNITS[u].need) === k);
     row.lastChild.replaceChildren(...us.map(u => { const d = UNITS[u], inf = d.cat === 'inf', c = el(`<div><b>${F.units[u]}</b><span>${costOf({ fac: opt.fac }, u)}</span><p>${DESC[u]}</p><small>القوة ${Math.round(d.hp * F[inf ? 'infHp' : d.tab ? 'tnkHp' : 'hp'])}${d.dmg ? `، الضرر ${num(d.dmg * (inf ? F.infDmg : 1))}${d.range > 1 ? `، المدى ${num(d.range * F.range)}` : ''}` : ''}</small></div>`); c.prepend(icon(u, opt.fac, col)); return c; }));
     if (!us.length) row.lastChild.append(el(`<p class="only">${DESC[k]}</p>`)); return row;
@@ -46,17 +46,8 @@ function hero() { // ملصق: جيشان على طرفي خط ثلجي
 }
 const heroRO = new ResizeObserver(hero); heroRO.observe($('hero'));
 
-// ---------- الصوت (مولّد بالكامل) ----------
-let ac = null, nb = null; const lastS = {};
-function snd(k, x, y) {
-  if (!sound || !ac) return; const now = ac.currentTime; if (now - (lastS[k] || 0) < ({ bullet: .07, tower: .07, flak: .07 }[k] || .1)) return; lastS[k] = now; let v = 1;
-  if (x !== undefined) { const p = toWorld(R.w / 2, R.h / 2), d = Math.hypot(p.x - x, p.y - y) * R.cam.z / Math.max(R.w, R.h); v = clamp(1.25 - d * 1.5, 0, 1); if (v < .04) return; }
-  const g = ac.createGain(); g.connect(ac.destination); const env = (a, t) => { g.gain.setValueAtTime(a * v, now); g.gain.exponentialRampToValueAtTime(.0008, now + t); };
-  const noise = (f, t, a) => { const s = ac.createBufferSource(), q = ac.createBiquadFilter(); s.buffer = nb; q.type = 'lowpass'; q.frequency.setValueAtTime(f, now); q.frequency.exponentialRampToValueAtTime(f * .2 + 30, now + t); s.connect(q).connect(g); s.start(now, Math.random()); s.stop(now + t); env(a, t); };
-  const tone = (fs, t, a, type = 'triangle') => { env(a, t); fs.forEach((f, i) => { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; o.connect(g); o.start(now + i * t / fs.length); o.stop(now + (i + 1) * t / fs.length); }); };
-  ({ bullet: () => noise(2600, .08, .13), flak: () => noise(1700, .09, .15), siege: () => noise(420, .5, .5), sam: () => noise(1900, .5, .18), aam: () => noise(2100, .4, .14), rank: () => tone([523, 659, 784], .3, .12), bomb: () => noise(900, .5, .12), tower: () => noise(1900, .1, .16), shell: () => noise(700, .3, .4), rocket: () => noise(1500, .45, .16), blast: () => noise(480, .5, .45), hit: () => noise(420, .35, .28), boom: () => noise(260, 1.2, .8), click: () => tone([520], .05, .07), move: () => tone([330, 440], .1, .08), atk: () => tone([300, 240], .12, .1), ready: () => tone([440, 660], .24, .12), fix: () => tone([700, 520, 700], .16, .09), cap: () => tone([392, 523, 659], .4, .13), alert: () => tone([220, 175, 220, 175], .6, .14, 'square'), no: () => tone([160], .12, .12, 'square') })[k]?.();
-}
-function wake() { try { if (!ac) { ac = new AudioContext(); nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } ac.resume(); } catch {} }
+// ---------- الصوت: انظر sound.js ----------
+const snd = (k, x, y, id) => Snd.play(k, x, y, id), wake = () => Snd.wake();
 function toast(t, col) { const d = document.createElement('div'); d.textContent = t; if (col) d.style.setProperty('--c', col); $('toast').append(d); while ($('toast').children.length > 3) $('toast').firstChild.remove(); setTimeout(() => d.remove(), 2800); }
 
 // ---------- تشغيل المباراة ----------
@@ -65,7 +56,7 @@ function begin(save) {
   document.body.className = G.players[0].fac; $('menu').hidden = true; $('game').hidden = false; R.cv = $('cv'); R.c = R.cv.getContext('2d'); initRender(); resize();
   Object.assign(ui, { sel: [], box: null, place: null, mode: null, tab: 'bld' }); groups = {}; paused = false; speed = 1; acc = 0; $('veil').hidden = true; $('bSpeed').textContent = '×1';
   R.cam.z = clamp(store.get('zoom') || (R.w < 760 ? 1.05 : 1.45), .45, 2.6); home(); buildTabs(); refresh(true); running = true; last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); R.cv.focus({ preventScroll: true });
-  if (!save) toast('ابنِ ثكنة ومصهرًا، ثم اسحب مربعًا حول جنودك وانقر حيث تريدهم', G.players[0].col);
+  if (!save) toast('ابنِ ثكنة ومصهرًا ومحطة طاقة، ثم اسحب مربعًا حول جنودك وانقر حيث تريدهم', G.players[0].col);
 }
 function quit() { running = false; $('game').hidden = true; $('menu').hidden = false; paintMenu(); hero(); }
 function home() { const b = G.blds.find(b => b.o === 0 && b.k === 'hq'); if (b) look(b.x, b.y); }
@@ -81,21 +72,24 @@ function loop(t) {
 function events() {
   for (const e of W.ev) {
     addFx(e); const vis = e.x === undefined || isVis(e.x, e.y);
-    if (e.t === 'shot' && vis) snd(e.w, e.x, e.y); else if (e.t === 'hit' && vis && !['bullet', 'tower', 'flak'].includes(e.w)) snd('hit', e.x, e.y); else if (e.t === 'die' && vis && (e.b || UNITS[e.k].cat !== 'inf')) snd('boom', e.x, e.y);
-    if (e.t === 'built' && e.o === 0) { snd('ready'); const F = FACTIONS[G.players[0].fac], nw = Object.keys(UNITS).filter(u => UNITS[u].fac === G.players[0].fac && UNITS[u].tech === e.k); toast(nw.length && hasB(0, 'factory') ? 'ظهرت: ' + nw.map(u => F.units[u]).join('، ') : 'اكتمل البناء: ' + BNAMES[e.k], G.players[0].col); refresh(true); }
+    if (e.t === 'shot' && vis) snd(e.k === 'arty' ? e.su ? 'artysu' : 'artyus' : e.k, e.x, e.y); else if (e.t === 'hit' && vis) snd(['bullet', 'tower', 'flak'].includes(e.w) ? 'spark' : e.big ? 'hitbig' : 'hit', e.x, e.y); else if (e.t === 'die' && vis && !e.quiet) snd(e.b ? 'collapse' : UNITS[e.k].cat === 'inf' ? 'cry' : 'boom', e.x, e.y, Math.random() * 99 | 0);
+    if (e.t === 'plate' && vis) snd('plate', e.x, e.y); if (e.t === 'smoke' && vis) snd('smoke', e.x, e.y); if (e.t === 'ore' && e.o === 0) snd('coin', e.x, e.y); if (e.t === 'enter' && vis) snd('door', e.x, e.y);
+    if (e.t === 'yell' && vis) { const L = CRY[e.why], s = L[Math.random() * L.length | 0]; if (e.o === 0) { if (R.says.length < 4) R.says.push({ id: e.id, x: e.x, y: e.y, s, l: 2.2 }); if (Math.random() > .5 || !Snd.say(s.replace(/[!؟]/g, ''), false, .75 + e.id % 5 * .12)) snd('yell', e.x, e.y, e.id); } else snd('yell', e.x, e.y, e.id); }
+    if (e.t === 'power') { if (e.low) { snd('powerdown'); toast('عجز في الطاقة: المضادات الجوية متوقفة والبناء بطيء', '#ff6a50'); Snd.say('الطاقة منخفضة', true); } else { snd('powerup'); toast('عادت الطاقة', '#8fd06a'); } }
+    if (e.t === 'built' && e.o === 0) { snd('ready'); const F = FACTIONS[G.players[0].fac], nw = Object.keys(UNITS).filter(u => UNITS[u].fac === G.players[0].fac && UNITS[u].tech === e.k); toast(nw.length && hasB(0, 'factory') ? 'ظهرت: ' + nw.map(u => F.units[u]).join('، ') : 'اكتمل البناء: ' + bname(e.k, G.players[0].fac), G.players[0].col); refresh(true); }
     if (e.t === 'rank' && e.o === 0) { snd('rank', e.x, e.y); if (e.r === 3) toast('ثلاث نجوم: ' + (FACTIONS[G.players[0].fac].units[e.k] || BNAMES[e.k]) + (UNITS[e.k]?.cat === 'inf' ? '، تتعافى تلقائيًا' : '، إصلاح تلقائي'), '#ffd65a'); }
     if (e.t === 'bomb' && vis) snd('bomb', e.x, e.y);
     if (e.t === 'enter' && e.o === 0 && ui.sel.includes(e.u)) ui.sel = ui.sel.filter(i => i !== e.u);
-    if (e.t === 'made' && e.o === 0) snd('ready');
+    if (e.t === 'made' && e.o === 0) { snd('unit'); if (UNITS[e.k].plane) snd('jet'); }
     if (e.t === 'cap') { if (e.o === 0) { snd('cap'); toast('احتللت نقطة إمداد', G.players[0].col); } else if (e.old === 0) { snd('alert'); toast('خسرت نقطة إمداد', G.players[e.o].col); } }
-    if (e.t === 'alert' && e.b && !(events.t > G.time - 12)) { events.t = G.time; snd('alert'); toast(e.k === 'miner' ? 'عربة التعدين تتعرض للهجوم' : 'قاعدتك تتعرض للهجوم', '#ff6a50'); }
+    if (e.t === 'alert' && e.b && !(events.t > G.time - 12)) { events.t = G.time; snd('alert'); Snd.say(e.k === 'miner' ? 'عربة التعدين تحت النار' : 'قاعدتنا تتعرض للهجوم', true); toast(e.k === 'miner' ? 'عربة التعدين تتعرض للهجوم' : 'قاعدتك تتعرض للهجوم', '#ff6a50'); }
     if (e.t === 'out' && e.o) toast('سقط مقر الخصم ' + e.o, G.players[e.o].col);
   }
   W.ev.length = 0; if (events.t > G.time) events.t = 0; if (G.over) end();
 }
 function sheet(h) { $('sheet').innerHTML = h; $('veil').hidden = false; $('sheet').querySelector('button')?.focus(); $('sheet').onclick = e => { const a = e.target.closest('button')?.dataset.a; if (a === 'go') pause(false); if (a === 'again') { opt.map = G.opt.map; begin(); } if (a === 'menu') quit(); }; }
 const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-function end() { store.set('save', null); const s = G.players[0].stats, w = G.over === 'win'; if (w) W.vis.fill(1), W.seen.fill(1); setTimeout(() => { if (running && G.over) sheet(`<h2>${w ? 'انتصرت' : 'سقط مقرك'}</h2><p>${w ? 'لم يبق على الخريطة مقر لأي خصم.' : 'جرّب برجي دفاع مبكرين، أو صعوبة أقل.'}</p><dl><div><dt>المدة</dt><dd>${mmss(G.time)}</dd></div><div><dt>أنتجت</dt><dd>${s.made}</dd></div><div><dt>دمّرت</dt><dd>${s.kills}</dd></div><div><dt>خسرت</dt><dd>${s.lost}</dd></div><div><dt>التعدين</dt><dd>${Math.round(s.mined)}</dd></div></dl><div class="row"><button class="main" data-a="again">معركة جديدة</button><button data-a="menu">القائمة</button></div>`); }, 1600); }
+function end() { store.set('save', null); const s = G.players[0].stats, w = G.over === 'win'; if (w) W.vis.fill(1), W.seen.fill(1); snd(w ? 'win' : 'lose'); setTimeout(() => { if (running && G.over) sheet(`<h2>${w ? 'انتصرت' : 'سقط مقرك'}</h2><p>${w ? 'لم يبق على الخريطة مقر لأي خصم.' : 'جرّب برجي دفاع مبكرين، أو صعوبة أقل.'}</p><dl><div><dt>المدة</dt><dd>${mmss(G.time)}</dd></div><div><dt>أنتجت</dt><dd>${s.made}</dd></div><div><dt>دمّرت</dt><dd>${s.kills}</dd></div><div><dt>خسرت</dt><dd>${s.lost}</dd></div><div><dt>التعدين</dt><dd>${Math.round(s.mined)}</dd></div></dl><div class="row"><button class="main" data-a="again">معركة جديدة</button><button data-a="menu">القائمة</button></div>`); }, 1600); }
 function pause(v) { if (G.over) return; paused = v; if (v) { store.set('save', saveGame()); sheet(`<h2>استراحة</h2><div id="keys">${KEYS.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div><div class="row"><button class="main" data-a="go">متابعة</button><button data-a="again">إعادة المعركة</button><button data-a="menu">حفظ والخروج</button></div>`); } else { $('veil').hidden = true; last = performance.now(); R.cv.focus({ preventScroll: true }); } }
 
 // ---------- لوحة الأوامر ----------
@@ -106,7 +100,7 @@ const tabList = () => ui.tab === 'bld' ? Object.keys(BLDS).filter(k => k !== 'hq
 function buildTabs() {
   $('tabs').innerHTML = TABS.map(([k, t]) => `<button role="tab" data-k="${k}" aria-selected="${k === ui.tab}">${t}</button>`).join(''); const p = G.players[0], F = FACTIONS[p.fac];
   const list = tabList(); ui.sig = list.join();
-  $('cards').replaceChildren(...list.map(k => { const b = el(`<button data-k="${k}" title="${DESC[k]}"><b>${BLDS[k] ? BNAMES[k] : F.units[k]}</b><small></small><u></u><em hidden></em></button>`); b.prepend(icon(k, p.fac, p.col)); return b; }));
+  $('cards').replaceChildren(...list.map(k => { const b = el(`<button data-k="${k}" title="${DESC[k]}"><b>${BLDS[k] ? bname(k, p.fac) : F.units[k]}</b><small></small>${BLDS[k] && (BLDS[k].use || BLDS[k].sup) ? `<i class="pw${BLDS[k].sup ? ' up' : ''}">${BLDS[k].sup ? '+' + BLDS[k].sup : BLDS[k].use}</i>` : ''}<u></u><em hidden></em></button>`); b.prepend(icon(k, p.fac, p.col)); return b; }));
   if (ui.tab === 'tnk') { const rest = Object.keys(UNITS).filter(k => UNITS[k].fac === p.fac && lockOf(0, k)); if (rest.length) $('cards').append(el(`<p class="hint">${rest.length} دبابات أخرى تظهر بعد بناء ${[...new Set(rest.map(k => BNAMES[UNITS[k].tech]))].join(' و')}</p>`)); }
 }
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { ui.tab = b.dataset.k; ui.place = null; buildTabs(); refresh(true); snd('click'); } };
@@ -119,7 +113,7 @@ $('cards').onclick = e => { const b = e.target.closest('button'); if (b) press(b
 $('cards').oncontextmenu = e => { e.preventDefault(); const b = e.target.closest('button'); if (b && UNITS[b.dataset.k] && dequeue(0, b.dataset.k)) { snd('click'); refresh(true); } };
 $('cmd').innerHTML = [['army', 'كل الجيش'], ['dig', 'تمترس'], ['move', 'انسحاب'], ['stop', 'توقف'], ['fix', 'إصلاح الكل'], ['clear', 'إلغاء'], ['box', 'تحديد باللمس'], ['home', 'المقر']].map(([k, t]) => `<button data-k="${k}">${t}</button>`).join('');
 $('cmd').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k) cmd(k); };
-function cmd(k) { if (k === 'army') ui.sel = G.units.filter(u => u.o === 0 && u.hp > 0 && UNITS[u.k].dmg && !UNITS[u.k].plane).map(u => u.id); if (k === 'amove' || k === 'move') ui.mode = ui.mode === k ? null : k; if (k === 'dig') { if (!FACTIONS[G.players[0].fac].dig) { toast('التمترس ميزة المشاة الأمريكيين'); return; } order(ui.sel, 'dig'); } if (k === 'stop') order(ui.sel, 'stop'); if (k === 'fix') return fixAll(); if (k === 'clear') { ui.sel = []; ui.place = null; ui.mode = null; } if (k === 'box') touchBox = !touchBox; if (k === 'home') home(); snd('click'); refresh(true); }
+function cmd(k) { if (k === 'army') ui.sel = G.units.filter(u => u.o === 0 && u.hp > 0 && UNITS[u.k].dmg && !UNITS[u.k].plane).map(u => u.id); if (k === 'amove' || k === 'move') ui.mode = ui.mode === k ? null : k; if (k === 'dig') { if (!FACTIONS[G.players[0].fac].dig) { toast('التمترس ميزة المشاة الأمريكيين'); return; } order(ui.sel, 'dig'); snd('dig'); } if (k === 'stop') order(ui.sel, 'stop'); if (k === 'fix') return fixAll(); if (k === 'clear') { ui.sel = []; ui.place = null; ui.mode = null; } if (k === 'box') touchBox = !touchBox; if (k === 'home') home(); snd('click'); refresh(true); }
 function fixOne(b) { if (!b.rep && G.players[0].money < 1) { snd('no'); toast(WHY.money); return; } b.rep = !b.rep; b.poor = 0; snd('fix'); if (b.rep) toast(`إصلاح ${BNAMES[b.k]}، التكلفة ${fixCost(b)}`, '#ffd65a'); refresh(true); }
 function fixAll() { // ضغطة تبدأ إصلاح كل المتضرر، وثانية توقفه
   const all = G.blds.filter(damaged), idle = all.filter(b => !b.rep); if (!all.length) { toast('كل مبانيك سليمة'); snd('click'); return; }
@@ -127,32 +121,34 @@ function fixAll() { // ضغطة تبدأ إصلاح كل المتضرر، وثا
 }
 let infoKey = '';
 function refresh(force) {
-  const p = G.players[0]; if (tabList().join() !== ui.sig) buildTabs(); $('money').textContent = Math.floor(p.money); $('rate').textContent = `+${Math.round(p.rate + (p.gavg || 0))} في الثانية`; $('pop').textContent = `الجيش ${p.pop} من ${p.cap}`; $('clock').textContent = mmss(G.time);
+  const p = G.players[0]; if (tabList().join() !== ui.sig) buildTabs(); $('money').textContent = Math.floor(p.money); $('rate').textContent = `+${Math.round(p.rate + (p.gavg || 0))} في الثانية`; { const w = $('power'); w.classList.toggle('low', !!p.low); w.firstElementChild.textContent = `الطاقة ${p.use} من ${p.sup}`; w.lastElementChild.firstElementChild.style.width = Math.min(100, p.use / (p.sup || 1) * 100) + '%'; w.title = p.low ? 'عجز: ابنِ محطة طاقة' : 'المستهلك من المتاح'; } $('pop').textContent = `الجيش ${p.pop} من ${p.cap}`; $('clock').textContent = mmss(G.time);
   const nf = G.players.filter(q => q.i && q.alive).length; $('foesBar').innerHTML = `<span>${nf === 1 ? 'خصم واحد' : nf === 2 ? 'خصمان' : nf + ' خصوم'}</span>` + G.players.slice(1).map(q => `<i class="${q.alive ? '' : 'out'}" style="background:${q.col}" title="${FACTIONS[q.fac].name}"></i>`).join('');
   for (const b of $('cards').querySelectorAll('button')) { const k = b.dataset.k, lk = lockOf(0, k), c = BLDS[k] ? BLDS[k].cost : costOf(p, k); b.className = lk ? 'lock' : p.money < c ? 'poor' : ''; if (ui.place === k) b.classList.add('on'); b.querySelector('small').textContent = lk ? 'يتطلب ' + BNAMES[lk] : c; let pr = 0, n = 0; if (UNITS[k]) { const q = p.q[UNITS[k].cat]; n = q.filter(i => i.k === k).length; if (q[0]?.k === k) pr = q[0].t; } else { const w = G.blds.filter(x => x.o === 0 && x.k === k && x.done < 1); n = w.length; if (n) pr = w[0].done; } b.querySelector('u').style.height = pr * 100 + '%'; const em = b.querySelector('em'); em.hidden = !n; em.textContent = n; }
   for (const b of $('cmd').children) b.classList.toggle('on', b.dataset.k === 'move' && ui.mode === 'move' || b.dataset.k === 'fix' && G.blds.some(x => x.o === 0 && x.rep) || b.dataset.k === 'box' && touchBox);
   $('cmd').querySelector('[data-k=dig]').hidden = !FACTIONS[p.fac].dig; $('cmd').querySelector('[data-k=box]').hidden = !matchMedia('(any-pointer:coarse)').matches; hoverAt();
-  const s = ui.sel.map(get).filter(Boolean), F = FACTIONS[p.fac]; let h = '', key = s.map(e => e.id + (e.rep ? 'r' : '') + (e.pri ? 'p' : '') + (e.rank || '') + (e.dig >= 1 ? 'd' : '') + (e.in ? 'h' + e.in.map(m => m.rank).join('') : '')).join();
+  const s = ui.sel.map(get).filter(Boolean), F = FACTIONS[p.fac]; let h = '', key = s.map(e => e.id + (e.rep ? 'r' : '') + (e.pri ? 'p' : '') + (e.rally ? 'l' : '') + (e.rank || '') + (e.dig >= 1 ? 'd' : '') + (e.in ? 'h' + e.in.map(m => m.rank).join('') : '')).join();
   if (!s.length) h = `<h3>${F.name}</h3><p>${ui.place ? 'اختر موقعًا قرب مبانيك.' : 'اختر وحدة أو مبنى لإصدار الأوامر.'}</p>`;
-  else if (s.length === 1) { const e = s[0], b = isB(e), d = def(e); h = `<h3>${b ? BNAMES[e.k] : F.units[e.k]}${e.rank ? ` ${RANK.name[e.rank]}` : ''}</h3><div class="hp"><i style="width:${e.hp / e.max * 100}%"></i></div><p>${e.rank >= 3 ? (!b && d.cat === 'inf' ? 'تتعافى تلقائيًا. ' : 'إصلاح تلقائي. ') : ''}${DESC[e.k]}</p>` + (b ? `<div class="row"><button data-a="rep">${e.rep ? 'أوقف الإصلاح' : 'إصلاح'} <span id="rc"></span></button>${e.k === 'house' ? '<button data-a="out">إخراج الجنود</button>' : e.k !== 'hq' ? '<button data-a="sell">بيع</button>' : ''}</div>${e.in ? `<p>الفرق ${e.in.length} من ${e.room}: ${e.in.map(m => F.units[m.k] + (m.rank ? ' ' + RANK.name[m.rank] : '')).join('، ')}</p>` : ''}` : `<p>${e.dig >= 1 ? 'داخل خندق. ' : ''}<span id="ld"></span>القوة ${Math.ceil(e.hp)}${d.dmg ? `، الضرر ${d.dmg}، المدى ${d.range}` : ''}</p>`); }
+  else if (s.length === 1) { const e = s[0], b = isB(e), d = def(e); h = `<h3>${b ? bname(e.k, p.fac) : F.units[e.k]}${e.rank ? ` ${RANK.name[e.rank]}` : ''}</h3><div class="hp"><i style="width:${e.hp / e.max * 100}%"></i></div><p>${e.rank >= 3 ? (!b && d.cat === 'inf' ? 'تتعافى تلقائيًا. ' : 'إصلاح تلقائي. ') : ''}${DESC[e.k]}</p>` + (b && (d.use || d.sup) ? `<p>${d.sup ? `تنتج ${d.sup} طاقة` : `يستهلك ${d.use} طاقة`}</p>` : '') + (b && PROD.includes(e.k) ? '<p>انقر على الأرض لتحديد نقطة توجه الوحدات.</p>' : '') + (b ? `<div class="row">${e.rally ? '<button data-a="unrally">إلغاء النقطة</button>' : ''}<button data-a="rep">${e.rep ? 'أوقف الإصلاح' : 'إصلاح'} <span id="rc"></span></button>${e.k === 'house' ? '<button data-a="out">إخراج الجنود</button>' : e.k !== 'hq' ? '<button data-a="sell">بيع</button>' : ''}</div>${e.in ? `<p>الفرق ${e.in.length} من ${e.room}: ${e.in.map(m => F.units[m.k] + (m.rank ? ' ' + RANK.name[m.rank] : '')).join('، ')}</p>` : ''}` : `<p>${e.dig >= 1 ? 'داخل خندق. ' : ''}<span id="ld"></span>القوة ${Math.ceil(e.hp)}${d.dmg ? `، الضرر ${d.dmg}، المدى ${d.range}` : ''}</p>`); }
   else { const n = {}; for (const e of s) n[e.k] = (n[e.k] || 0) + 1; h = `<h3>${s.length} ${s.length < 11 ? 'وحدات' : 'وحدة'}</h3><div class="row">${Object.entries(n).map(([k, v]) => `<button data-t="${k}">${F.units[k]} ${v}</button>`).join('')}</div>`; key += h; }
   if (force || key !== infoKey || !s.length || s.length > 1 && key !== infoKey) { if (force || key + ui.place !== refresh.k) $('info').innerHTML = h; infoKey = key; refresh.k = key + ui.place; } else if (s.length === 1) $('info').querySelector('.hp i').style.width = s[0].hp / s[0].max * 100 + '%';
   const rc = $('rc'); if (rc && s[0]) rc.textContent = fixCost(s[0]) || '';
   const ld = $('ld'), e0 = s[0]; if (ld && e0) ld.textContent = e0.k === 'miner' ? `الحمولة ${Math.round(e0.load || 0)} من ${UNITS.miner.cap}. ` : UNITS[e0.k]?.plane ? `الذخيرة ${Math.floor(e0.ammo ?? 0)} من ${UNITS[e0.k].ammo}. ` : '';
 }
-$('info').onclick = e => { const b = e.target.closest('button'); if (!b) return; const s = get(ui.sel[0]); if (b.dataset.t) ui.sel = ui.sel.filter(i => get(i)?.k === b.dataset.t); else if (s && b.dataset.a === 'rep') { if (s.rep || s.hp < s.max) fixOne(s); else toast('المبنى سليم'); return; } else if (s && b.dataset.a === 'out') { leaveHouse(s); ui.sel = []; } else if (s && b.dataset.a === 'sell') { sellBld(s); ui.sel = []; } snd('click'); refresh(true); };
+$('info').onclick = e => { const b = e.target.closest('button'); if (!b) return; const s = get(ui.sel[0]); if (b.dataset.t) ui.sel = ui.sel.filter(i => get(i)?.k === b.dataset.t); else if (s && b.dataset.a === 'rep') { if (s.rep || s.hp < s.max) fixOne(s); else toast('المبنى سليم'); return; } else if (s && b.dataset.a === 'unrally') s.rally = null; else if (s && b.dataset.a === 'out') { leaveHouse(s); ui.sel = []; } else if (s && b.dataset.a === 'sell') { sellBld(s); ui.sel = []; } snd('click'); refresh(true); };
 
 // ---------- الإدخال ----------
 const cv = $('cv'), ptr = new Map(); let down = null, pinch = null, lastTap = { t: 0, id: 0 };
 const aim = w => { if (!ui.place) return; const d = BLDS[ui.place]; ui.ptx = Math.round(w.x / TILE - d.w / 2); ui.pty = Math.round(w.y / TILE - d.h / 2); };
 function pick(w, mineOnly) { let best = null, bd = 1e9; for (const u of G.units) { if (u.hp <= 0 || (u.o !== 0 && (mineOnly || !isVis(u.x, u.y)))) continue; const y = UNITS[u.k].cat === 'air' && !u.land ? u.y - (UNITS[u.k].plane ? 26 : 16) : u.y, d = Math.hypot(u.x - w.x, y - w.y); if (d < UNITS[u.k].r + (UNITS[u.k].cat === 'inf' ? 13 : 9) / R.cam.z && d < bd) { bd = d; best = u; } } if (best) return best; return G.blds.find(b => (b.o === 0 || b.seen && !mineOnly) && w.x >= b.tx * TILE && w.y >= b.ty * TILE - 10 && w.x <= (b.tx + b.w) * TILE && w.y <= (b.ty + b.h) * TILE) || null; }
-function tryPlace(w) { aim(w); const r = placeBld(0, ui.place, ui.ptx, ui.pty); if (r) { snd('no'); toast(WHY[r] || ''); } else { snd('move'); ui.place = null; } refresh(true); }
+function tryPlace(w) { aim(w); const r = placeBld(0, ui.place, ui.ptx, ui.pty); if (r) { snd('no'); toast(WHY[r] || ''); } else { snd('place'); ui.place = null; } refresh(true); }
+const PROD = ['barracks', 'smelter', 'factory', 'helipad'];
+const reply = (us, atk) => { const u = us[Math.random() * us.length | 0], d = UNITS[u.k]; snd(d.cat === 'inf' ? atk ? 'ackatk' : 'ack' : d.plane ? 'jet' : d.cat === 'air' ? 'rotor' : 'engine', undefined, undefined, u.id); };
 function command(w, type) {
   const us = ui.sel.map(get).filter(e => e && !isB(e)), t = pick(w);
-  if (!us.length) { const b = get(ui.sel[0]); if (b && isB(b) && ['barracks', 'factory', 'helipad'].includes(b.k)) { b.rally = { x: w.x, y: w.y }; for (const q of G.blds) if (q.o === 0 && q.k === b.k) q.pri = q === b; snd('move'); } return; }
+  if (!us.length) { const b = get(ui.sel[0]); if (b && isB(b) && PROD.includes(b.k)) { b.rally = { x: w.x, y: w.y }; b.rn = 0; for (const q of G.blds) if (q.o === 0 && q.k === b.k) q.pri = q === b; R.pings.push({ x: w.x, y: w.y, l: .5, c: '#ffffff' }); snd('rally'); refresh(true); } return; }
   const ids = us.map(u => u.id), foot = us.filter(u => UNITS[u.k].cat === 'inf').map(u => u.id);
-  if (t && t.k === 'house' && !foe(0, t.o) && foot.length) { if (t.in.length >= t.room) { snd('no'); toast('البيت ممتلئ'); } else { order(foot, 'enter', 0, 0, t.id); R.pings.push({ x: t.x, y: t.y, l: .5, c: '#ffffff' }); snd('move'); } const rest = ids.filter(i => !foot.includes(i)); if (rest.length) order(rest, 'amove', t.x, (t.ty + t.h + 1) * TILE); }
-  else if (t && foe(0, t.o)) { order(ids, 'atk', 0, 0, t.id); R.pings.push({ x: t.x, y: t.y, l: .5, c: '#ff6a50' }); snd('atk'); } else { order(ids, type, w.x, w.y); R.pings.push({ x: w.x, y: w.y, l: .5, c: type === 'amove' ? '#ffb457' : '#a5f0a0' }); snd('move'); } ui.mode = null;
+  if (t && t.k === 'house' && !foe(0, t.o) && foot.length) { if (t.in.length >= t.room) { snd('no'); toast('البيت ممتلئ'); } else { order(foot, 'enter', 0, 0, t.id); R.pings.push({ x: t.x, y: t.y, l: .5, c: '#ffffff' }); reply(us); } const rest = ids.filter(i => !foot.includes(i)); if (rest.length) order(rest, 'amove', t.x, (t.ty + t.h + 1) * TILE); }
+  else if (t && foe(0, t.o)) { order(ids, 'atk', 0, 0, t.id); R.pings.push({ x: t.x, y: t.y, l: .5, c: '#ff6a50' }); reply(us, true); } else { order(ids, type, w.x, w.y); R.pings.push({ x: w.x, y: w.y, l: .5, c: type === 'amove' ? '#ffb457' : '#a5f0a0' }); reply(us); } ui.mode = null;
 }
 function select(w, add) { const e = pick(w, true); const now = performance.now(); if (e && !isB(e) && lastTap.id === e.id && !add && now - lastTap.t < 350) { const a = toWorld(0, 0), b = toWorld(R.w, R.h); ui.sel = G.units.filter(u => u.o === 0 && u.k === e.k && u.x > a.x && u.y > a.y && u.x < b.x && u.y < b.y).map(u => u.id); } else if (!e) { if (!add) ui.sel = []; } else if (add && !isB(e)) ui.sel = ui.sel.includes(e.id) ? ui.sel.filter(i => i !== e.id) : [...ui.sel.filter(i => !isB(get(i))), e.id]; else ui.sel = [e.id]; lastTap = { t: now, id: e?.id || 0 }; if (e) { snd('click'); const c = { barracks: 'inf', smelter: 'veh', factory: 'tnk', helipad: 'air', airfield: 'air', hq: 'bld' }[e.k]; if (c && c !== ui.tab) { ui.tab = c; buildTabs(); } } refresh(true); }
 // المؤشر: أحمر فوق العدو، وشكل مناسب لكل أمر
@@ -163,7 +159,8 @@ let mouse = null, curNow = '';
 function hoverAt() {
   if (!mouse || !running) { ui.hover = 0; return; } const w = toWorld(mouse.x, mouse.y), t = pick(w), us = ui.sel.map(get).filter(e => e && !isB(e)); ui.hover = t && !ui.place && !ui.box ? t.id : 0;
   const fx = fixPick(w); ui.fix = fx ? fx.id : 0;
-  const k = ui.place ? 'own' : fx ? 'fix' : t && foe(0, t.o) ? 'foe' : t && t.k === 'house' ? us.some(u => UNITS[u.k].cat === 'inf') ? 'door' : t.o === 0 ? 'own' : us.length ? 'go' : 'no' : t && t.o === 0 ? 'own' : us.length ? 'go' : 'no';
+  const pb = !us.length && !t && !ui.place && !fx && get(ui.sel[0]), aim3 = pb && isB(pb) && PROD.includes(pb.k); ui.aimW = aim3 ? w : null;
+  const k = aim3 ? 'go' : ui.place ? 'own' : fx ? 'fix' : t && foe(0, t.o) ? 'foe' : t && t.k === 'house' ? us.some(u => UNITS[u.k].cat === 'inf') ? 'door' : t.o === 0 ? 'own' : us.length ? 'go' : 'no' : t && t.o === 0 ? 'own' : us.length ? 'go' : 'no';
   if (k !== curNow) { curNow = k; cv.style.cursor = CUR[k]; }
 }
 function boxSelect(b, add) { const a = toWorld(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1)), z = toWorld(Math.max(b.x0, b.x1), Math.max(b.y0, b.y1)); const s0 = G.units.filter(u => u.o === 0 && u.hp > 0 && u.x > a.x - 8 && u.y > a.y - 8 && u.x < z.x + 8 && u.y < z.y + 8); const war = s0.filter(u => UNITS[u.k].dmg && !UNITS[u.k].plane), s = (war.length ? war : s0).map(u => u.id); ui.sel = add ? [...new Set([...ui.sel.filter(i => !isB(get(i))), ...s])] : s; if (s.length) snd('click'); refresh(true); }
@@ -172,7 +169,7 @@ cv.onpointerdown = e => {
   if (paused) return; e.preventDefault(); cv.focus({ preventScroll: true }); try { cv.setPointerCapture(e.pointerId); } catch {} const p = pos(e); ptr.set(e.pointerId, p);
   if (ptr.size === 2) { const [a, b] = [...ptr.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: R.cam.z }; ui.box = null; down = null; return; }
   const w = toWorld(p.x, p.y), touch = e.pointerType !== 'mouse';
-  if (e.button === 2) { if (ui.place) { ui.place = null; refresh(true); } else if (ui.mode) ui.mode = null; else { const b = get(ui.sel[0]); if (b && isB(b)) command(w, 'move'); else ui.sel = []; } refresh(true); return; }
+  if (e.button === 2) { if (ui.place) { ui.place = null; refresh(true); } else if (ui.mode) ui.mode = null; else ui.sel = []; refresh(true); return; }
   if (e.button === 1) { down = { pan: true, x: p.x, y: p.y }; return; }
   if (e.button === 0) down = { x: p.x, y: p.y, touch, pan: touch && !touchBox, moved: false, add: e.shiftKey };
 };
@@ -190,10 +187,10 @@ cv.onpointerup = cv.onpointercancel = e => {
   // نقرة يسرى: تحديد إن كانت على وحداتي، وإلا فهي أمر للوحدات المحددة
   const us = ui.sel.map(get).filter(e => e && !isB(e)), t = pick(w), foot = us.some(u => UNITS[u.k].cat === 'inf');
   if (us.length && !d.add && (!t || t.o !== 0 || t.k === 'house' && foot && t.in.length < t.room || t.k === 'smelter' && us.every(u => u.k === 'miner'))) { command(w, 'amove'); refresh(true); return; }
-  if (d.touch && !us.length && ui.sel.length && !t) { const b = get(ui.sel[0]); if (b && ['barracks', 'factory', 'helipad'].includes(b.k)) { command(w, 'move'); return; } }
+  if (!us.length && !t && ui.sel.length) { const b = get(ui.sel[0]); if (b && PROD.includes(b.k)) { command(w, 'move'); return; } } // نقطة التوجه
   select(w, d.add);
 };
-cv.onpointerleave = () => { edge = null; mouse = null; ui.hover = 0; }; cv.oncontextmenu = e => e.preventDefault();
+cv.onpointerleave = () => { edge = null; mouse = null; ui.hover = 0; ui.aimW = null; }; cv.oncontextmenu = e => e.preventDefault();
 function zoom(z, sx, sy) { const w = toWorld(sx, sy); R.cam.z = clamp(z, .45, 2.6); store.set('zoom', R.cam.z); R.cam.x = w.x - sx / R.cam.z; R.cam.y = w.y - sy / R.cam.z; clampCam(); }
 cv.addEventListener('wheel', e => { e.preventDefault(); const p = pos(e); zoom(R.cam.z * Math.exp(-e.deltaY * .0014), p.x, p.y); }, { passive: false });
 const mini = $('mini'), mAt = e => { const b = mini.getBoundingClientRect(); return { x: (e.clientX - b.left) / b.width * W.size, y: (e.clientY - b.top) / b.height * W.size }; };
@@ -209,7 +206,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && run
 const cvRO = new ResizeObserver(() => { if (running) { resize(); clampCam(); } }); cvRO.observe(cv);
 const zoomBy = f => { zoom(R.cam.z * f, R.w / 2, R.h / 2); }; $('bIn').onclick = () => zoomBy(1.2); $('bOut').onclick = () => zoomBy(1 / 1.2);
 $('bPause').onclick = () => pause(true); $('bSpeed').onclick = () => { speed = { 1: 1.5, 1.5: 2, 2: 1 }[speed]; $('bSpeed').textContent = '×' + speed; };
-const paintSound = () => { $('bSound').textContent = sound ? 'الصوت يعمل' : 'صامت'; }; $('bSound').onclick = () => { sound = !sound; store.set('sound', sound); paintSound(); if (sound) wake(); }; paintSound();
+{ const v = store.get('sound'); Snd.mode = v === false ? 0 : typeof v === 'number' ? v : 2; } // القيم القديمة true/false ما زالت مقبولة
+const paintSound = () => { $('bSound').textContent = ['صامت', 'بلا كلام', 'الصوت يعمل'][Snd.mode]; }; $('bSound').onclick = () => { Snd.mode = (Snd.mode + 2) % 3; store.set('sound', Snd.mode); paintSound(); if (Snd.mode) wake(); if (Snd.mode < 2) try { speechSynthesis.cancel(); } catch {} }; paintSound();
 $('start').onclick = () => { wake(); begin(); }; $('resume').onclick = () => { wake(); const s = store.get('save'); if (s) begin(s); };
 paintMenu(); if (document.fonts) document.fonts.ready.then(hero);
 // عند نشر نسخة جديدة أثناء اللعب تعود المعركة إلى مكانها
