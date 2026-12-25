@@ -102,14 +102,22 @@ function prebake() { for (const p of G.players) for (const k of ['rifle', 'eng',
 Mesh.prototype.hull = function (x, y, z, len, prof, col, band, ry = 1) { // جسم انسيابي على محور x؛ prof نصف القطر عند t من 0 إلى 1، وband لون حسب t
   const n = 18, m = 22; for (let j = 0; j < n; j++) { const t0 = j / n, t1 = (j + 1) / n, r0 = prof(t0), r1 = prof(t1), k = (band && band((t0 + t1) / 2)) || col, sl = (r0 - r1) / (len / n); for (let i = 0; i < m; i++) { const a = i / m * 6.2832, b = (i + 1) / m * 6.2832, c = (a + b) / 2, p = (q, t, r) => [x + t * len, y + Math.cos(q) * r * ry, z + Math.sin(q) * r], l = Math.hypot(1, sl); this.face([p(a, t0, r0), p(a, t1, r1), p(b, t1, r1), p(b, t0, r0)], i % 2 ? k : dark(k, .035), [sl / l, Math.cos(c) / l, Math.sin(c) / l]); } } return this;
 };
+const FANS = [[37, 41], [37, -41], [-37, 41], [-37, -41]];
 const FLY = {
-  // منطاد ببدنين متجاورين، بينهما سطح للقنابل، ومراوح على الأطراف
-  airship: { w: 170, h: 160, n: 40, make(m, f, col) {
-    const pr = t => 14.5 * Math.pow(Math.sin(Math.PI * Math.min(1, t * .93 + .035)), .55), cloth = '#a7a592', bd = t => t > .3 && t < .37 || t > .72 && t < .76 ? col : t < .07 ? '#6d6f66' : t > .95 ? '#6d6f66' : null;
-    for (const s of [-1, 1]) { m.hull(-54, s * 19, 16, 108, pr, cloth, bd); m.box(-52, s * 19 - .9, 26, 20, 1.8, 13, dark(cloth, .22)); m.box(-52, s * 19 - .9, 34, 20, 1.8, 5, col); m.box(-54, s * 31 - 7, 15, 17, 15, 1.6, dark(cloth, .16)); }
-    m.box(-34, -10, 11, 66, 20, 5, '#6b7064'); m.box(-30, -8, 16, 58, 16, 1.4, '#828777'); for (let i = 0; i < 5; i++) { m.pipe(-24 + i * 11, -4, 9, 8, 2.6, '#3c4240', '#c8503a'); m.pipe(-24 + i * 11, 4, 9, 8, 2.6, '#3c4240', '#c8503a'); }
-    m.box(18, -8, 2, 24, 16, 10, '#7a7f70'); m.box(41.4, -6.4, 6, 1.2, 12.8, 4.6, '#a9d6e2', .7); m.box(20, 7.6, 6, 19, 1.2, 4, '#a9d6e2', .6); m.box(10, -14, 17.6, 9, 28, 2, col);
-    for (const x of [-28, 24]) for (const s of [-1, 1]) { m.box(x - 1.5, s > 0 ? 31 : -38, 14, 3, 7, 2.2, '#565c54'); m.pipe(x - 6, s * 40, 15, 11, 3.6, '#4a504a', '#2b302e'); }
+  // قلعة طائرة: بدن مدرع عريض، وأربع مراوح رفع في حلقات على الأذرع، وبرج قيادة ومدخنتان
+  airship: { w: 200, h: 200, n: 40, make(m, f, col) {
+    const steel = '#7d8478', lo = '#5c6359', hi = '#99a092', deep = '#2b3031', pr = t => 14 * Math.min(1, Math.pow(t / .1, .55)) * Math.min(1, Math.pow((1 - t) / .34, .6));
+    m.hull(-62, 0, 18, 126, pr, steel, t => t > .9 ? '#3d4442' : t > .85 ? col : Math.floor(t * 9) % 2 ? null : dark(steel, .1), 1.62);
+    m.box(-58, -25.5, 13, 88, 51, 4.6, lo); m.box(-58, -26, 17.6, 88, 52, 1.5, col); // حزام الدرع بخط الفريق
+    for (let i = 0; i < 5; i++) for (const q of [-1, 1]) m.box(-46 + i * 15.6, q > 0 ? 6.4 : -16.4, 27.4, 13.4, 10, 2.6, i % 2 ? hi : steel); // ألواح الظهر
+    m.box(-46, -5, 30, 82, 10, 3, lo); for (let i = 0; i < 4; i++) m.box(-8 + i * 10, -3, 33, 6, 6, .8, '#ffb04a', .8); // صف فتحات مضيئة
+    m.box(-42, -9, 31, 24, 18, 9, hi); m.box(-43, -10, 40, 26, 20, 1.8, col); m.box(-18.4, -7, 35, .9, 14, 3.4, '#ffe9ad', .9); m.win(-41, 9, 35, 22, 4, 3.4, 3.2, '#ffe9ad', .85); m.star(-30, 0, 42.4, 7.4, '#f5cf5c'); // برج القيادة
+    for (const q of [-1, 1]) { m.lathe(-52, q * 8, [[28, 4.2], [42, 3.2]], deep, 14, '#ff8a3a'); m.lathe(-52, q * 8, [[37, 3.7], [40, 3.6]], col, 14, false); }
+    m.limb([-24, 5, 41], [-24, 5, 58], .8, .4, '#dfe4de'); m.box(-24.6, 1, 54, 1.2, 8, .9, '#dfe4de');
+    for (const [x, y] of FANS) { m.limb([x * .82, Math.sign(y) * 18, 17], [x, y - Math.sign(y) * 13, 16], 4.6, 3.8, lo, 8); m.lathe(x, y, [[10, 14.6], [12, 17], [18, 17]], steel, 26, false); m.lathe(x, y, [[18, 17], [19.4, 16.4], [19.5, 13.8]], col, 26, false); m.lathe(x, y, [[11, 14], [11.1, .1]], deep, 26, false); for (let i = 0; i < 2; i++) i ? m.box(x - 13.6, y - 1, 13, 27.2, 2, 1.4, lo) : m.box(x - 1, y - 13.6, 13, 2, 27.2, 1.4, lo); }
+    for (let i = 0; i < 6; i++) for (const q of [-1, 1]) { const x = -46 + i * 12; if (Math.abs(Math.abs(x + 5) - 36) > 9) m.pipe(x, q * 24.5, 9.5, 9, 2.7, deep, '#d5442f'); } // القنابل على الجانبين
+    m.box(-67, -1.1, 20, 18, 2.2, 21, lo); m.box(-67, -1.3, 34, 12, 2.6, 7, col); for (const q of [-1, 1]) m.box(-68, q > 0 ? 6 : -22, 18, 13, 16, 2, lo);
+    for (const q of [-1, 1]) { m.box(30, q * 9 - 3, 26, 9, 6, 4.4, hi); m.pipe(38, q * 9 - 1.2, 28.4, 11, .9, deep); m.pipe(38, q * 9 + 1.2, 28.4, 11, .9, deep); }
   } },
   // طائرة نقل بجناح عالٍ وأربع مراوح وذيل مزدوج
   cargo: { w: 170, h: 160, n: 40, make(m, f, col) {

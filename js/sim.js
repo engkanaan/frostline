@@ -57,7 +57,7 @@ function findBridges(map) {
 }
 function blowBridge(i, by) {
   const b = W.bridges[i]; Object.assign(G.bridges[i], { down: 1, fuse: 0 }); W.ev.push({ t: 'bridge', i, down: 1, x: b.x, y: b.y });
-  for (const u of G.units) if (u.hp > 0 && armOf(u) !== 'air' && !(u.para > 0) && W.brAt[cellOf(u.x, u.y)] === i) kill(u, foe(by, u.o) ? by : -1); // من عليه يسقط معه
+  for (const u of G.units) if (u.hp > 0 && !flies(u) && !(u.para > 0) && W.brAt[cellOf(u.x, u.y)] === i) kill(u, foe(by, u.o) ? by : -1); // من عليه يسقط معه
   reblock();
 }
 function fixBridge(i) { const b = W.bridges[i]; Object.assign(G.bridges[i], { down: 0, fuse: 0 }); reblock(); W.ev.push({ t: 'bridge', i, down: 0, x: b.x, y: b.y }); }
@@ -117,6 +117,7 @@ function loadGame(s) {
 // ---------- أدوات ----------
 const isB = e => e.w !== undefined;
 const def = e => isB(e) ? BLDS[e.k] : UNITS[e.k];
+const flies = e => armOf(e) === 'air' || armOf(e) === 'ship';
 const armOf = e => isB(e) ? 'bld' : e.land ? 'light' : UNITS[e.k].arm;
 const get = id => W.byId.get(id);
 const foe = (a, b) => a >= 0 && b >= 0 && G.players[a].team !== G.players[b].team;
@@ -374,7 +375,7 @@ function stepPlane(u, d) {
   if (u.land && f) {
     const i = G.units.filter(v => v.pad === f.id && v.id < u.id).length; u.x = f.x - 33 + i * 22; u.y = f.y + 6; u.a = u.t = -1.571;
     u.ammo = Math.min(d.ammo, u.ammo + DT * d.ammo / 9); u.hp = Math.min(u.max, u.hp + u.max * .03 * DT); if (u.ammo < d.ammo) return;
-    if (!u.ord && d.guard && (G.tick + u.id) % 10 === 0) { let t = null; near(u.x, u.y, 16 * TILE, v => { if (foe(u.o, v.o) && armOf(v) === 'air' && sees(u.o, v)) t = v; }); if (t) u.ord = { t: 'atk', id: t.id }; }
+    if (!u.ord && d.guard && (G.tick + u.id) % 10 === 0) { let t = null; near(u.x, u.y, 16 * TILE, v => { if (foe(u.o, v.o) && flies(v) && sees(u.o, v)) t = v; }); if (t) u.ord = { t: 'atk', id: t.id }; }
     if (!u.ord) return; u.loi = 0;
   }
   u.land = 0; let t = null, o = u.ord;
@@ -541,7 +542,7 @@ function stepProjs() {
     const t = p.id && get(p.id); if (t) { p.tx = t.x; p.ty = t.y; }
     const L = hyp(p.tx - p.x, p.ty - p.y), s = p.sp * DT; p.ox = p.x; p.oy = p.y;
     if (L > s) { p.x += (p.tx - p.x) / L * s; p.y += (p.ty - p.y) / L * s; const all = hyp(p.tx - p.sx, p.ty - p.sy) || 1; p.prog = 1 - (L - s) / all; return true; }
-    W.ev.push({ t: 'hit', w: p.w, x: p.tx, y: p.ty, big: p.w === 'blast' || p.w === 'siege' });
+    W.ev.push({ t: 'hit', w: p.w, x: p.tx, y: p.ty, tk: t && !isB(t) && !t.land ? t.k : '', big: p.w === 'blast' || p.w === 'siege' });
     if (p.spl) { const r = p.spl * TILE; near(p.tx, p.ty, r, u => { const d = hyp(u.x - p.tx, u.y - p.ty); if (d < r && foe(p.o, u.o) && UNITS[u.k].cat !== 'air') hurt(u, p, 1 - d / r * .6); }); for (const b of G.blds) if (b.hp > 0 && foe(p.o, b.o) && gap({ x: p.tx, y: p.ty }, b) < r * .5) hurt(b, p, 1); }
     else if (t && t.hp > 0 && foe(p.o, t.o)) hurt(t, p, 1);
     return false;
@@ -585,7 +586,7 @@ function kill(e, by, quiet) {
   if (e.in && e.in.length) { leaveHouse(e, .5); if (isB(e)) by = -1; } else if (e.k === 'house') by = -1;
   e.dead = 1; e.hp = 0; W.byId.delete(e.id);
   if (by >= 0) { G.players[by].stats.kills++; G.players[e.o].stats.lost++; }
-  W.ev.push({ t: 'die', x: e.x, y: e.y, k: e.k, b: isB(e), w: e.w, h: e.h, o: e.o, quiet });
+  W.ev.push({ t: 'die', x: e.x, y: e.y, a: e.a, air: !isB(e) && flies(e), k: e.k, b: isB(e), w: e.w, h: e.h, o: e.o, quiet });
   if (isB(e)) { G.blds = G.blds.filter(b => b !== e); reblock(); if (isBase(e) && !baseOf(e.o)) eliminate(e.o); else if (e.k === 'hq') W.ev.push({ t: 'hqlost', o: e.o }); economy(); }
 }
 function eliminate(o) {

@@ -5,16 +5,16 @@ const PASS = [1, 1, 0, 0, 0, 1, 0];
 
 // معامل ضرر كل سلاح ضد كل نوع درع
 const DMG = {
-  bullet: { inf: 1, light: .55, heavy: .15, air: .5, bld: .15 },
-  shell: { inf: .6, light: 1, heavy: 1, air: 0, bld: .9 },
-  rocket: { inf: .3, light: 1.1, heavy: 1.15, air: .8, bld: .9 },
-  flak: { inf: 1.1, light: .9, heavy: .42, air: .8, bld: .3 },
-  siege: { inf: 1, light: 1, heavy: .95, air: 0, bld: 1.6 },
-  aagun: { inf: 0, light: 0, heavy: 0, air: 1.2, bld: 0 },
-  sam: { inf: 0, light: 0, heavy: 0, air: 1.6, bld: 0 },
-  blast: { inf: 1.2, light: .8, heavy: .5, air: 0, bld: 1.5 },
-  tower: { inf: 1, light: 1, heavy: .9, air: .6, bld: .4 },
-  aam: { inf: .3, light: .9, heavy: .7, air: 1.5, bld: .3 },
+  bullet: { inf: 1, light: .55, heavy: .15, air: .5, ship: 0, bld: .15 },
+  shell: { inf: .6, light: 1, heavy: 1, air: 0, ship: 0, bld: .9 },
+  rocket: { inf: .3, light: 1.1, heavy: 1.15, air: .8, ship: .3, bld: .9 },
+  flak: { inf: 1.1, light: .9, heavy: .42, air: .8, ship: .5, bld: .3 },
+  siege: { inf: 1, light: 1, heavy: .95, air: 0, ship: 0, bld: 1.6 },
+  aagun: { inf: 0, light: 0, heavy: 0, air: 1.2, ship: .45, bld: 0 },
+  sam: { inf: 0, light: 0, heavy: 0, air: 1.6, ship: 1.2, bld: 0 },
+  blast: { inf: 1.2, light: .8, heavy: .5, air: 0, ship: 0, bld: 1.5 },
+  tower: { inf: 1, light: 1, heavy: .9, air: .6, ship: 0, bld: .4 },
+  aam: { inf: .3, light: .9, heavy: .7, air: 1.5, ship: .9, bld: .3 },
 };
 
 // range و sight بالمربعات، speed بالبكسل في الثانية، time بالثواني
@@ -49,7 +49,7 @@ const UNITS = {
   // طائرات: تنطلق من القاعدة الجوية وتعود للتزود، ammo عدد الطلقات
   fighter: { cat: 'air', plane: 1, guard: 1, arm: 'air', cost: 900, time: 18, hp: 260, speed: 235, range: 6.5, dmg: 44, cd: .7, w: 'aam', ammo: 6, sight: 9, r: 17, need: 'airfield' },
   bomber: { cat: 'air', plane: 1, arm: 'air', cost: 1200, time: 22, hp: 400, speed: 185, range: 1, dmg: 125, cd: .17, w: 'blast', splash: 1.7, ammo: 4, sight: 8, r: 20, need: 'airfield' },
-  airship: { cat: 'air', fac: 'su', arm: 'air', cost: 1500, time: 30, hp: 1450, speed: 36, turn: .022, range: 1.3, dmg: 130, cd: 1.7, w: 'blast', bomb: 1, splash: 1.7, sight: 8, r: 34, need: 'airfield', tech: 'lab' },
+  airship: { cat: 'air', fac: 'su', arm: 'ship', cost: 1700, time: 34, hp: 2500, speed: 42, turn: .022, range: 1.3, dmg: 130, cd: 1.7, w: 'blast', bomb: 1, splash: 1.7, sight: 9, r: 40, need: 'airfield', tech: 'lab' },
   cargo: { cat: 'air', fac: 'us', cargo: 1, arm: 'air', cost: 1000, time: 1, hp: 430, speed: 180, range: 0, dmg: 0, cd: 1, sight: 7, r: 26, need: 'none' }, // طائرة الإنزال، لا تُشترى
 };
 
@@ -97,7 +97,7 @@ const bname = (k, fac) => (fac && FACTIONS[fac].bn[k]) || BNAMES[k];
 const DESC = {
   eng: 'يُصلح مبنى أو جسرًا، أو يشغّل محطة نفط، أو يستولي على مبنى ضعيف، ويُستهلك فيها. ومن العربة الخفيفة يُصلح المركبات بلا حد', oil: 'تدرّ الموارد لمن يشغّلها بمهندس، ويمكن بناء ثكنة ومضادات حولها', sapper: 'يفجّر الجسور من مربع الضفة، ومعه رشاش قصير', mcu: 'انشرها على أرض منبسطة لتصير قاعدة متقدمة تبني حولها', hauler: 'بلا سلاح، تحمل 6 فرق، أو عربة خفيفة و3 فرق',
   expand: 'تنتج مركبة قيادة تؤسس قاعدة جديدة', fob: 'مقر إضافي: تبني حوله، ولا تُهزم ما دام قائمًا', caru: 'رشاش يطلق على الطيران تلقائيًا، ومقعد لفرقة أو مهندس', cars: 'رشاش ضد المشاة، ومقعد لفرقة أو مهندس',
-  airship: 'بطيء وشديد التحمّل، يلقي قنابل تقليدية ثقيلة تحته', cargo: 'تنزل المظليين ثم تغادر',
+  airship: 'قلعة طائرة مدرعة، تحلق عاليًا فلا تصلها إلا الصواريخ والمدافع المضادة للطيران، وتلقي قنابل تقليدية ثقيلة', cargo: 'تنزل المظليين ثم تغادر',
   power: 'تغذي المباني، ومن دونها تتوقف المضادات ويبطؤ البناء',
   rifle: 'فعّالة ضد المشاة وتحتل نقاط الإمداد', at: 'ضد الدروع، ويصيب المروحيات بضرر أقل', aa: 'صواريخ محمولة ضد الطائرات والمروحيات فقط', miner: 'تجمع المعادن وتعيدها إلى المصهر وحدها',
   smelter: 'يحوّل المعادن إلى موارد، ومعه عربة مجانية', house: 'يدخله المشاة ويطلقون النار منه', scout: 'سريعة وترى بعيدًا',
