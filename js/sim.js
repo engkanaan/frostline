@@ -598,11 +598,12 @@ function aiThink(p) {
   const sup = own.reduce((s, b) => s + (BLDS[b.k].sup || 0), p.bonus || 0), use = own.reduce((s, b) => s + (BLDS[b.k].use || 0), next ? BLDS[next[0]].use || 0 : 0); if (use > sup) next = ['power', 1];
   if (next && building(p.i) < 1) { const c = BLDS[next[0]].cost; if (p.money >= c) aiPlace(p, next[0], hq); else if (us.length >= 5) saving = c * .6; }
   // تدريب الوحدات
-  const n = k => us.filter(u => u.k === k).length + p.q[UNITS[k].cat].filter(q => q.k === k).length, fight = us.filter(u => UNITS[u.k].dmg).length + p.q.inf.length + p.q.air.length + p.q.veh.filter(q => UNITS[q.k].dmg).length, buy = k => { if (UNITS[k].dmg && fight >= L.army * share) return; if (p.money - saving >= costOf(p, k)) enqueue(p.i, k); };
+  const n = k => us.filter(u => u.k === k).length + p.q[UNITS[k].cat].filter(q => q.k === k).length, fight = us.filter(u => UNITS[u.k].dmg).length + p.q.inf.length + p.q.air.length + p.q.veh.filter(q => UNITS[q.k].dmg).length, room = G.opt.level !== 'easy' && hasB(p.i, 'expand') && !cnt('fob') && !us.some(u => u.k === 'mcu') && p.money > 2600, buy = k => { if (room && p.pop + p.q.inf.length + p.q.veh.length + p.q.air.length >= p.cap - 2) return; // يحجز مكانًا لمركبة القيادة
+    if (UNITS[k].dmg && fight >= L.army * share) return; if (p.money - saving >= costOf(p, k)) enqueue(p.i, k); };
   const share = G.opt.ally ? [1, 1, .7, .55][G.opt.foes] : 1; // المتحالفون يتقاسمون سقف الجيش فلا يتضاعف الضغط عليك
   const planes = us.filter(u => UNITS[u.k].plane);
   if (p.q.air.length < 1 && us.length >= 10) { // يدّخر للطيران حين يكبر الجيش
-    const k = p.fac === 'su' && !lockOf(p.i, 'airship') && n('airship') < L.ships && G.time > L.first * 2 ? 'airship' : hasB(p.i, 'airfield') && planes.length < 3 ? (n('bomber') <= n('fighter') ? 'bomber' : 'fighter') : ''; if (k && (fight < L.army * share || k === 'airship') && enqueue(p.i, k) === 'money') saving = Math.max(saving, costOf(p, k));
+    const k = p.fac === 'su' && !lockOf(p.i, 'airship') && n('airship') < L.ships && G.time > L.first * 2 ? 'airship' : hasB(p.i, 'airfield') && planes.length < 3 ? (n('bomber') <= n('fighter') ? 'bomber' : 'fighter') : ''; if (k && !(hasB(p.i, 'expand') && !cnt('fob') && G.opt.level !== 'easy') && (fight < L.army * share || k === 'airship') && enqueue(p.i, k) === 'money') saving = Math.max(saving, costOf(p, k));
   }
   const car = p.fac === 'us' ? 'caru' : 'cars';
   const types = Object.keys(UNITS).filter(k => UNITS[k].tab === 'tnk' && !lockOf(p.i, k)), tanks = us.filter(u => UNITS[u.k].tab === 'tnk').length;
@@ -613,10 +614,11 @@ function aiThink(p) {
   if (raid.length && G.time > M.atkAt * .5) { const ts = G.blds.filter(b => foe(p.i, b.o) && b.done >= 1).sort((a, b) => ({ power: 0, smelter: 0, sam: 1, tower: 1 }[a.k] ?? 2) - ({ power: 0, smelter: 0, sam: 1, tower: 1 }[b.k] ?? 2)), t = ts[Math.random() * Math.min(5, ts.length) | 0]; if (t) order(raid.map(u => u.id), 'atk', 0, 0, t.id); }
   if (p.q.air.length < 1 && hasB(p.i, 'helipad') && n('heli') < 5) buy('heli');
   // مهندس في العربة الخفيفة، وإنزال خلف خطوط الخصم
-  const seat = us.find(u => u.k === car && !u.in.length), fixer = us.find(u => u.k === 'eng' && !u.ord); if (seat && !n('eng')) buy('eng'); if (seat && fixer) order([fixer.id], 'enter', 0, 0, seat.id);
+  const gone0 = G.bridges.findIndex(b => b.down);
+  const seat = us.find(u => u.k === car && !u.in.length), fixer = us.find(u => u.k === 'eng' && !u.ord); if (seat && !n('eng')) buy('eng'); if (seat && fixer && gone0 < 0) order([fixer.id], 'enter', 0, 0, seat.id);
   if (p.drop >= 1 && G.time > L.first) { const ts = G.blds.filter(b => foe(p.i, b.o) && ['smelter', 'power', 'radar', 'depot'].includes(b.k)), t = ts[Math.random() * ts.length | 0] || G.blds.find(b => foe(p.i, b.o) && b.k === 'hq'); if (t) dropAt(p.i, t.x, t.y + 3 * TILE); }
   // إصلاح جسر مهدّم منذ مدة، ثم قاعدة متقدمة قرب نقطة إمداد بعيدة
-  const gone = G.bridges.findIndex(b => b.down); if (gone >= 0) { M.gone = M.gone || G.time; const e = us.find(u => u.k === 'eng' && !u.ord); if (G.time - M.gone > 45) { if (e) { const E = W.bridges[gone].ends, k = dist(E[0], hq) < dist(E[1], hq) ? 0 : 1; order([e.id], 'bridge', 0, 0, gone * 2 + k); } else if (!n('eng')) buy('eng'); } } else M.gone = 0;
+  const near1 = i => Math.min(...W.bridges[i].ends.map(q => dist(q, hq))), gone = G.bridges.reduce((m, b, i) => b.down && (m < 0 || near1(i) < near1(m)) ? i : m, -1); if (gone >= 0) { M.gone = M.gone || G.time; const e = us.find(u => u.k === 'eng' && !u.ord); if (G.time - M.gone > 45) { if (e) { const E = W.bridges[gone].ends, k = dist(E[0], hq) < dist(E[1], hq) ? 0 : 1; order([e.id], 'bridge', 0, 0, gone * 2 + k); } else if (!n('eng')) buy('eng'); } } else M.gone = 0;
   if (G.opt.level !== 'easy' && hasB(p.i, 'expand')) { const m = us.find(u => u.k === 'mcu'); if (!m && !cnt('fob') && !n('mcu') && p.money > 2600) enqueue(p.i, 'mcu'); if (m && !m.ord) { if (dist(m, hq) > 16 * TILE && deploy(m)) M.spot = null; else { const g = G.points.map(q => ({ x: (q.x + .5) * TILE, y: (q.y + .5) * TILE })).filter(g => dist(g, hq) > 20 * TILE && dist(g, hq) < 45 * TILE).sort((a, b) => dist(a, hq) - dist(b, hq))[0]; if (g) order([m.id], 'move', g.x + (Math.random() - .5) * 300, g.y + (Math.random() - .5) * 300); } } }
   // الدفاع عن القاعدة
   const free = us.filter(u => UNITS[u.k].dmg && !UNITS[u.k].plane && !u.atk);

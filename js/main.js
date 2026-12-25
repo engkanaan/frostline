@@ -237,7 +237,7 @@ $('bPause').onclick = () => pause(true); $('bSpeed').onclick = () => { speed = {
 { const v = store.get('sound'); Snd.mode = v === false ? 0 : typeof v === 'number' ? v : 2; } // القيم القديمة true/false ما زالت مقبولة
 const paintSound = () => { $('bSound').textContent = ['صامت', 'بلا كلام', 'الصوت يعمل'][Snd.mode]; }; $('bSound').onclick = () => { Snd.mode = (Snd.mode + 2) % 3; store.set('sound', Snd.mode); paintSound(); if (Snd.mode) wake(); if (Snd.mode < 2) try { speechSynthesis.cancel(); } catch {} }; paintSound();
 $('dial').onclick = dial;
-$('bVoice').onclick = () => { wake(); Snd.cool.hello = 0; if (Snd.mode < 2) { Snd.mode = 2; store.set('sound', 2); paintSound(); } Snd.announce('hello', true); const v = Snd.lady(); $('voiceNote').textContent = v ? 'الصوت: ' + v.name : Object.keys(CLIPS).length ? 'صوت ليلى مسجل داخل اللعبة.' : 'لا يوجد صوت نسائي عربي في هذا المتصفح، فستظهر عبارات ليلى مكتوبة مع نغمة. متصفح Edge فيه أصوات مناسبة.'; };
+$('bVoice').onclick = () => { wake(); Snd.cool.hello = 0; if (Snd.mode < 2) { Snd.mode = 2; store.set('sound', 2); paintSound(); } Snd.announce('hello', true); const v = Object.keys(CLIPS).length ? null : Snd.lady(); $('voiceNote').textContent = v ? 'الصوت: ' + v.name : Object.keys(CLIPS).length ? 'صوت ليلى مسجل داخل اللعبة.' : 'لا يوجد صوت نسائي عربي في هذا المتصفح، فستظهر عبارات ليلى مكتوبة مع نغمة. متصفح Edge فيه أصوات مناسبة.'; };
 $('start').onclick = () => { wake(); begin(); }; $('resume').onclick = () => { wake(); const s = store.get('save'); if (s) begin(s); };
 paintMenu(); if (document.fonts) document.fonts.ready.then(hero);
 // عند نشر نسخة جديدة أثناء اللعب تعود المعركة إلى مكانها

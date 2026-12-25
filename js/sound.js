@@ -61,7 +61,7 @@ const Snd = {
     } catch {} return true;
   },
 };
-const CLIPS = {}; // مثال: { built: 'built.mp3', made: 'made.mp3' }
+const CLIPS = {}; // يملؤها voice/clips.js الذي تكتبه أداة tools/make_voice.mjs
 // العبارة، ثم أقل فاصل بالثواني قبل تكرارها
 const LINES = {
   built: ['انتهى البناء', 1.5], made: ['الوحدة جاهزة', 3], base: ['المباني تتعرض للهجوم', 12], miner: ['مركبة التعدين تتعرض للهجوم', 12], army: ['قواتنا تحت النار', 40], low: ['الطاقة منخفضة', 8], power: ['عادت الطاقة', 5], poor: ['الموارد لا تكفي', 4],
