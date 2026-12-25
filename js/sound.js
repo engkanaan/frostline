@@ -43,11 +43,29 @@ const Snd = {
     for (const [vw, d, p] of sy) { const o = A.createOscillator(), g = A.createGain(), F = f0 * p; o.type = 'sawtooth'; o.frequency.setValueAtTime(F * .92, t); o.frequency.linearRampToValueAtTime(F * 1.08, t + d * .35); o.frequency.linearRampToValueAtTime(F * (kind === 'cry' ? .6 : .86), t + d); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(loud, t + .025); g.gain.linearRampToValueAtTime(loud * .7, t + d * .7); g.gain.linearRampToValueAtTime(.0001, t + d); g.connect(bus);
       V[vw].concat(2600).forEach((f, i) => { const b = A.createBiquadFilter(), k = A.createGain(); b.type = 'bandpass'; b.frequency.value = f * (1 + (id % 5 - 2) * .025); b.Q.value = i ? 9 : 6; k.gain.value = [1, .6, .22][i]; o.connect(b).connect(k).connect(g); }); const s = A.createBufferSource(), b = A.createBiquadFilter(), k = A.createGain(); s.buffer = this.nb; b.type = 'bandpass'; b.frequency.value = V[vw][1]; b.Q.value = 2; k.gain.value = kind === 'yell' ? .16 : .06; s.connect(b).connect(k).connect(g); s.start(t, Math.random()); s.stop(t + d); o.start(t); o.stop(t + d + .02); t += d + .015; }
   },
-  // كلام عربي إن كان في الجهاز صوت عربي؛ يعيد false إن لم يتوفر
-  say(text, urgent, pitch = 1) {
-    if (this.mode < 2) return false; try { const S = window.speechSynthesis, v = S && S.getVoices().find(v => /^ar/i.test(v.lang)); if (!v) return false; const now = performance.now(); if (S.speaking && !urgent || now - this.talkAt < (urgent ? 1500 : 4000)) return true; this.talkAt = now; if (urgent) S.cancel(); const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = 1.15; u.pitch = pitch; u.volume = .9; S.speak(u); return true; } catch { return false; }
+  // ---------- ليلى، مذيعة غرفة العمليات ----------
+  // تتكلم بصوت عربي نسائي من المتصفح أو الجهاز. لاستخدام تسجيلات حقيقية ضع الملفات في مجلد voice واكتب أسماءها في CLIPS.
+  FEM: /zariyah|salma|hoda|la[iy]la|fatima|amina|amany|amal|sana|rana|noura|iman|mouna|reem|aysha|mar[iy]am|female/i, MAN: /naayf|hamed|shakir|ma[gj]e?d|tari[kq]|hamdan|ismael|ali\b|bassel|taim|fahed|rami|omar|jamal|abdullah|moaz|laith|hedi|saleh|\bmale/i,
+  q: [], cool: {}, clip: null,
+  voices() { try { return speechSynthesis.getVoices().filter(v => /^ar/i.test(v.lang)); } catch { return []; } },
+  lady() { const v = this.voices(); return v.find(x => this.FEM.test(x.name)) || v.find(x => !this.MAN.test(x.name)) || v[0] || null; },
+  speak(text, v, pitch, rate = 1.08) { const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.pitch = pitch; u.rate = rate; u.volume = 1; speechSynthesis.speak(u); },
+  announce(key, urgent) { // يعيد false إن لم يحن وقت العبارة بعد
+    const L = LINES[key], now = performance.now(); if (!L || now < (this.cool[key] || 0)) return false; this.cool[key] = now + L[1] * 1000; if (this.mode < 2) return true;
+    try {
+      if (CLIPS[key]) { const a = new Audio('voice/' + CLIPS[key]); if (urgent && this.clip) this.clip.pause(); this.clip = a; a.play().catch(() => {}); return true; }
+      const v = this.lady(), S = window.speechSynthesis; if (!v) return true; if (urgent) S.cancel(); else if (S.pending) return true; // لا تتراكم العبارات
+      this.speak(L[0], v, this.MAN.test(v.name) ? 1.7 : 1.12);
+    } catch {} return true;
   },
 };
+const CLIPS = {}; // مثال: { built: 'built.mp3', made: 'made.mp3' }
+// العبارة، ثم أقل فاصل بالثواني قبل تكرارها
+const LINES = {
+  built: ['انتهى البناء', 1.5], made: ['الوحدة جاهزة', 3], base: ['المباني تتعرض للهجوم', 12], miner: ['مركبة التعدين تتعرض للهجوم', 12], army: ['قواتنا تحت النار', 40], low: ['الطاقة منخفضة', 8], power: ['عادت الطاقة', 5], poor: ['الموارد لا تكفي', 4],
+  tech: ['أسلحة جديدة متاحة', 3], point: ['احتللنا نقطة إمداد', 6], lost: ['خسرنا نقطة إمداد', 6], out: ['سقط مقر الخصم', 2], elite: ['لدينا وحدة نخبة', 8], win: ['انتهت المعركة، انتصرنا', 1], lose: ['سقط مقر القيادة', 1], hello: ['أنا ليلى، غرفة العمليات جاهزة', 0],
+};
+try { speechSynthesis.getVoices(); } catch {} // يبدأ تحميل قائمة الأصوات
 // ما يصيح به الجنود تحت الضغط
 const CRY = {
   fire: ['إطلاق نار كثيف!', 'احتموا!', 'نحتاج إسنادًا!', 'اخفضوا رؤوسكم!'], many: ['إنهم كثيرون!', 'العدو يطوّقنا!', 'أرسلوا الدعم فورًا!'], low: ['لن نصمد طويلًا!', 'أخرجونا من هنا!', 'لدينا إصابات!'],

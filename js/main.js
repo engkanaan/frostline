@@ -2,7 +2,7 @@
 {
 const $ = i => document.getElementById(i), el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('frostline.' + k)); } catch { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem('frostline.' + k) : localStorage.setItem('frostline.' + k, JSON.stringify(v)); } catch {} } };
-const opt = Object.assign({ fac: 'us', map: 'pine', size: 'm', foes: 1, ally: true, level: 'normal', funds: 1500 }, store.get('opt'));
+const opt = Object.assign({ fac: 'us', map: 'pine', size: 'm', foes: 1, ally: true, level: 'normal', funds: 1500, foeFac: [] }, store.get('opt'));
 const ui = { sel: [], box: null, place: null, ptx: 0, pty: 0, mode: null, tab: 'bld', hover: 0, calm: matchMedia('(prefers-reduced-motion:reduce)').matches };
 let running = false, paused = false, speed = 1, acc = 0, last = 0, groups = {}, keys = new Set(), edge = null, touchBox = false, uiT = 0, saveT = 0, raf = 0;
 const KEYS = [['تحديد مجموعة', 'اسحب مربعًا بالزر الأيسر'], ['تحديد كل النوع نفسه', 'نقرتان على وحدة'], ['تقدّم أو هجوم', 'نقرة يسرى على المكان أو العدو'], ['إلغاء التحديد', 'الزر الأيمن أو Esc'], ['انسحاب دون توقف للقتال', 'R ثم نقرة'], ['تمترس المشاة الأمريكيين', 'D'], ['دخول بيت', 'حدد المشاة ثم انقر البيت'], ['توجيه عربة التعدين', 'حددها ثم انقر المعدن'], ['إصلاح مبنى', 'انقر علامة المفتاح فوقه'], ['إصلاح كل المباني', 'F'], ['توقف', 'S'], ['كل الجيش', 'E'], ['حفظ مجموعة واستدعاؤها', 'Ctrl+1 ثم 1'], ['تحريك الشاشة', 'الأسهم أو حافة الشاشة'], ['تقريب وإبعاد', 'عجلة الفأرة أو + و −'], ['العودة إلى المقر', 'المسافة'], ['نقطة توجه الوحدات', 'انقر الثكنة أو المصنع ثم المكان'], ['على الجوال', 'إصبع للتحريك، إصبعان للتقريب']];
@@ -28,10 +28,15 @@ function paintTree() {
     if (!us.length) row.lastChild.append(el(`<p class="only">${DESC[k]}</p>`)); return row;
   }));
 }
+// نوع كل خصم على حدة
+const FF = [['us', 'أمريكي'], ['su', 'سوفييتي'], ['rnd', 'عشوائي']], foeOf = i => opt.foeFac[i] || (opt.fac === 'us' ? 'su' : 'us');
+$('foeFac').onclick = e => { const b = e.target.closest('button'); if (b) { opt.foeFac = [0, 1, 2].map(i => i === +b.dataset.n ? b.dataset.v : opt.foeFac[i] || null); paintMenu(); $('foeFac').querySelector(`[data-n="${b.dataset.n}"][data-v="${b.dataset.v}"]`).focus(); } };
+function paintFoes() { $('foeFac').innerHTML = Array.from({ length: opt.foes }, (_, i) => `<div><span>${opt.foes === 1 ? 'الخصم' : 'الخصم ' + (i + 1)}</span><div class="seg" role="radiogroup" aria-label="نوع الخصم ${i + 1}">${FF.map(([v, t]) => `<button role="radio" data-n="${i}" data-v="${v}" aria-checked="${foeOf(i) === v}">${t}</button>`).join('')}</div></div>`).join(''); }
 function paintMenu() {
   document.body.className = opt.fac; paintTree();
   for (const b of $('facs').children) { const on = b.dataset.v === opt.fac; b.setAttribute('aria-checked', on); b.querySelector('i').textContent = on ? 'جيشك' : 'اختر'; }
   for (const b of $('maps').children) b.setAttribute('aria-checked', b.dataset.v === opt.map);
+  paintFoes();
   for (const k in SEG) [...$(k).children].forEach((b, i) => b.setAttribute('aria-checked', SEG[k][i][0] === opt[k]));
   $('ally').parentNode.style.opacity = opt.foes === 1 ? .45 : 1; $('resume').hidden = !store.get('save'); store.set('opt', opt);
 }
@@ -48,11 +53,14 @@ const heroRO = new ResizeObserver(hero); heroRO.observe($('hero'));
 
 // ---------- الصوت: انظر sound.js ----------
 const snd = (k, x, y, id) => Snd.play(k, x, y, id), wake = () => Snd.wake();
+function herald(key, sub, bad) { // بطاقة ليلى: صورتها وعبارتها، وتبقى مفيدة حتى بلا صوت
+  if (!Snd.announce(key, bad)) return; const h = $('herald'); h.className = bad ? 'bad' : ''; h.hidden = false; h.querySelector('b').textContent = LINES[key][0]; h.querySelector('small').textContent = sub || ''; clearTimeout(herald.t); herald.t = setTimeout(() => { h.hidden = true; }, bad ? 4200 : 2600);
+}
 function toast(t, col) { const d = document.createElement('div'); d.textContent = t; if (col) d.style.setProperty('--c', col); $('toast').append(d); while ($('toast').children.length > 3) $('toast').firstChild.remove(); setTimeout(() => d.remove(), 2800); }
 
 // ---------- تشغيل المباراة ----------
 function begin(save) {
-  if (save) { try { loadGame(save); } catch { store.set('save', null); paintMenu(); return; } } else newGame({ ...opt });
+  if (save) { try { loadGame(save); } catch { store.set('save', null); paintMenu(); return; } } else newGame({ ...opt, foeFac: [0, 1, 2].map(foeOf) });
   document.body.className = G.players[0].fac; $('menu').hidden = true; $('game').hidden = false; R.cv = $('cv'); R.c = R.cv.getContext('2d'); initRender(); resize();
   Object.assign(ui, { sel: [], box: null, place: null, mode: null, tab: 'bld' }); groups = {}; paused = false; speed = 1; acc = 0; $('veil').hidden = true; $('bSpeed').textContent = '×1';
   R.cam.z = clamp(store.get('zoom') || (R.w < 760 ? 1.05 : 1.45), .45, 2.6); home(); buildTabs(); refresh(true); running = true; last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); R.cv.focus({ preventScroll: true });
@@ -74,22 +82,22 @@ function events() {
     addFx(e); const vis = e.x === undefined || isVis(e.x, e.y);
     if (e.t === 'shot' && vis) snd(e.k === 'arty' ? e.su ? 'artysu' : 'artyus' : e.k, e.x, e.y); else if (e.t === 'hit' && vis) snd(['bullet', 'tower', 'flak'].includes(e.w) ? 'spark' : e.big ? 'hitbig' : 'hit', e.x, e.y); else if (e.t === 'die' && vis && !e.quiet) snd(e.b ? 'collapse' : UNITS[e.k].cat === 'inf' ? 'cry' : 'boom', e.x, e.y, Math.random() * 99 | 0);
     if (e.t === 'plate' && vis) snd('plate', e.x, e.y); if (e.t === 'smoke' && vis) snd('smoke', e.x, e.y); if (e.t === 'ore' && e.o === 0) snd('coin', e.x, e.y); if (e.t === 'enter' && vis) snd('door', e.x, e.y);
-    if (e.t === 'yell' && vis) { const L = CRY[e.why], s = L[Math.random() * L.length | 0]; if (e.o === 0) { if (R.says.length < 4) R.says.push({ id: e.id, x: e.x, y: e.y, s, l: 2.2 }); if (Math.random() > .5 || !Snd.say(s.replace(/[!؟]/g, ''), false, .75 + e.id % 5 * .12)) snd('yell', e.x, e.y, e.id); } else snd('yell', e.x, e.y, e.id); }
-    if (e.t === 'power') { if (e.low) { snd('powerdown'); toast('عجز في الطاقة: المضادات الجوية متوقفة والبناء بطيء', '#ff6a50'); Snd.say('الطاقة منخفضة', true); } else { snd('powerup'); toast('عادت الطاقة', '#8fd06a'); } }
-    if (e.t === 'built' && e.o === 0) { snd('ready'); const F = FACTIONS[G.players[0].fac], nw = Object.keys(UNITS).filter(u => UNITS[u].fac === G.players[0].fac && UNITS[u].tech === e.k); toast(nw.length && hasB(0, 'factory') ? 'ظهرت: ' + nw.map(u => F.units[u]).join('، ') : 'اكتمل البناء: ' + bname(e.k, G.players[0].fac), G.players[0].col); refresh(true); }
-    if (e.t === 'rank' && e.o === 0) { snd('rank', e.x, e.y); if (e.r === 3) toast('ثلاث نجوم: ' + (FACTIONS[G.players[0].fac].units[e.k] || BNAMES[e.k]) + (UNITS[e.k]?.cat === 'inf' ? '، تتعافى تلقائيًا' : '، إصلاح تلقائي'), '#ffd65a'); }
+    if (e.t === 'yell' && vis) { const L = CRY[e.why], s = L[Math.random() * L.length | 0]; if (e.o === 0) { if (R.says.length < 4) R.says.push({ id: e.id, x: e.x, y: e.y, s, l: 2.2 }); snd('yell', e.x, e.y, e.id); } else snd('yell', e.x, e.y, e.id); }
+    if (e.t === 'power') { if (e.low) { snd('powerdown'); herald('low', 'المضادات الجوية متوقفة والبناء بطيء', true); } else { snd('powerup'); herald('power'); } }
+    if (e.t === 'built' && e.o === 0) { snd('ready'); const F = FACTIONS[G.players[0].fac], nw = Object.keys(UNITS).filter(u => UNITS[u].fac === G.players[0].fac && UNITS[u].tech === e.k); nw.length && hasB(0, 'factory') ? herald('tech', nw.map(u => F.units[u]).join('، ')) : herald('built', bname(e.k, G.players[0].fac)); refresh(true); }
+    if (e.t === 'rank' && e.o === 0) { snd('rank', e.x, e.y); if (e.r === 3) Snd.announce('elite'), toast('ثلاث نجوم: ' + (FACTIONS[G.players[0].fac].units[e.k] || BNAMES[e.k]) + (UNITS[e.k]?.cat === 'inf' ? '، تتعافى تلقائيًا' : '، إصلاح تلقائي'), '#ffd65a'); }
     if (e.t === 'bomb' && vis) snd('bomb', e.x, e.y);
     if (e.t === 'enter' && e.o === 0 && ui.sel.includes(e.u)) ui.sel = ui.sel.filter(i => i !== e.u);
-    if (e.t === 'made' && e.o === 0) { snd('unit'); if (UNITS[e.k].plane) snd('jet'); }
-    if (e.t === 'cap') { if (e.o === 0) { snd('cap'); toast('احتللت نقطة إمداد', G.players[0].col); } else if (e.old === 0) { snd('alert'); toast('خسرت نقطة إمداد', G.players[e.o].col); } }
-    if (e.t === 'alert' && e.b && !(events.t > G.time - 12)) { events.t = G.time; snd('alert'); Snd.say(e.k === 'miner' ? 'عربة التعدين تحت النار' : 'قاعدتنا تتعرض للهجوم', true); toast(e.k === 'miner' ? 'عربة التعدين تتعرض للهجوم' : 'قاعدتك تتعرض للهجوم', '#ff6a50'); }
-    if (e.t === 'out' && e.o) toast('سقط مقر الخصم ' + e.o, G.players[e.o].col);
+    if (e.t === 'made' && e.o === 0) { herald('made', FACTIONS[G.players[0].fac].units[e.k]); snd('unit'); if (UNITS[e.k].plane) snd('jet'); }
+    if (e.t === 'cap') { if (e.o === 0) { snd('cap'); herald('point'); } else if (e.old === 0) { snd('alert'); herald('lost'); } }
+    if (e.t === 'alert') { const k = e.k === 'miner' ? 'miner' : e.b ? 'base' : 'army'; if (performance.now() >= (Snd.cool[k] || 0)) { if (k !== 'army') snd('alert'); herald(k, k === 'base' ? bname(e.k, G.players[0].fac) : '', k !== 'army'); } }
+    if (e.t === 'out' && e.o) herald('out', FACTIONS[G.players[e.o].fac].name);
   }
-  W.ev.length = 0; if (events.t > G.time) events.t = 0; if (G.over) end();
+  W.ev.length = 0; if (G.over) end();
 }
 function sheet(h) { $('sheet').innerHTML = h; $('veil').hidden = false; $('sheet').querySelector('button')?.focus(); $('sheet').onclick = e => { const a = e.target.closest('button')?.dataset.a; if (a === 'go') pause(false); if (a === 'again') { opt.map = G.opt.map; begin(); } if (a === 'menu') quit(); }; }
 const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-function end() { store.set('save', null); const s = G.players[0].stats, w = G.over === 'win'; if (w) W.vis.fill(1), W.seen.fill(1); snd(w ? 'win' : 'lose'); setTimeout(() => { if (running && G.over) sheet(`<h2>${w ? 'انتصرت' : 'سقط مقرك'}</h2><p>${w ? 'لم يبق على الخريطة مقر لأي خصم.' : 'جرّب برجي دفاع مبكرين، أو صعوبة أقل.'}</p><dl><div><dt>المدة</dt><dd>${mmss(G.time)}</dd></div><div><dt>أنتجت</dt><dd>${s.made}</dd></div><div><dt>دمّرت</dt><dd>${s.kills}</dd></div><div><dt>خسرت</dt><dd>${s.lost}</dd></div><div><dt>التعدين</dt><dd>${Math.round(s.mined)}</dd></div></dl><div class="row"><button class="main" data-a="again">معركة جديدة</button><button data-a="menu">القائمة</button></div>`); }, 1600); }
+function end() { store.set('save', null); const s = G.players[0].stats, w = G.over === 'win'; if (w) W.vis.fill(1), W.seen.fill(1); snd(w ? 'win' : 'lose'); herald(w ? 'win' : 'lose', '', !w); setTimeout(() => { if (running && G.over) sheet(`<h2>${w ? 'انتصرت' : 'سقط مقرك'}</h2><p>${w ? 'لم يبق على الخريطة مقر لأي خصم.' : 'جرّب برجي دفاع مبكرين، أو صعوبة أقل.'}</p><dl><div><dt>المدة</dt><dd>${mmss(G.time)}</dd></div><div><dt>أنتجت</dt><dd>${s.made}</dd></div><div><dt>دمّرت</dt><dd>${s.kills}</dd></div><div><dt>خسرت</dt><dd>${s.lost}</dd></div><div><dt>التعدين</dt><dd>${Math.round(s.mined)}</dd></div></dl><div class="row"><button class="main" data-a="again">معركة جديدة</button><button data-a="menu">القائمة</button></div>`); }, 1600); }
 function pause(v) { if (G.over) return; paused = v; if (v) { store.set('save', saveGame()); sheet(`<h2>استراحة</h2><div id="keys">${KEYS.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div><div class="row"><button class="main" data-a="go">متابعة</button><button data-a="again">إعادة المعركة</button><button data-a="menu">حفظ والخروج</button></div>`); } else { $('veil').hidden = true; last = performance.now(); R.cv.focus({ preventScroll: true }); } }
 
 // ---------- لوحة الأوامر ----------
@@ -106,8 +114,8 @@ function buildTabs() {
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { ui.tab = b.dataset.k; ui.place = null; buildTabs(); refresh(true); snd('click'); } };
 const press = k => {
   const lock = lockOf(0, k); if (lock) { snd('no'); toast('يتطلب: ' + BNAMES[lock]); return; }
-  if (BLDS[k]) { if (ui.place === k) ui.place = null; else if (G.players[0].money < BLDS[k].cost) { snd('no'); toast(WHY.money); return; } else { ui.place = k; const m = toWorld(R.w / 2, R.h / 2); aim(m); } snd('click'); }
-  else { const r = enqueue(0, k); if (r) { snd('no'); toast(WHY[r] || ''); } else snd('click'); } refresh(true);
+  if (BLDS[k]) { if (ui.place === k) ui.place = null; else if (G.players[0].money < BLDS[k].cost) { snd('no'); toast(WHY.money); Snd.announce('poor'); return; } else { ui.place = k; const m = toWorld(R.w / 2, R.h / 2); aim(m); } snd('click'); }
+  else { const r = enqueue(0, k); if (r) { snd('no'); toast(WHY[r] || ''); if (r === 'money') Snd.announce('poor'); } else snd('click'); } refresh(true);
 };
 $('cards').onclick = e => { const b = e.target.closest('button'); if (b) press(b.dataset.k); };
 $('cards').oncontextmenu = e => { e.preventDefault(); const b = e.target.closest('button'); if (b && UNITS[b.dataset.k] && dequeue(0, b.dataset.k)) { snd('click'); refresh(true); } };
@@ -122,7 +130,7 @@ function fixAll() { // ضغطة تبدأ إصلاح كل المتضرر، وثا
 let infoKey = '';
 function refresh(force) {
   const p = G.players[0]; if (tabList().join() !== ui.sig) buildTabs(); $('money').textContent = Math.floor(p.money); $('rate').textContent = `+${Math.round(p.rate + (p.gavg || 0))} في الثانية`; { const w = $('power'); w.classList.toggle('low', !!p.low); w.firstElementChild.textContent = `الطاقة ${p.use} من ${p.sup}`; w.lastElementChild.firstElementChild.style.width = Math.min(100, p.use / (p.sup || 1) * 100) + '%'; w.title = p.low ? 'عجز: ابنِ محطة طاقة' : 'المستهلك من المتاح'; } $('pop').textContent = `الجيش ${p.pop} من ${p.cap}`; $('clock').textContent = mmss(G.time);
-  const nf = G.players.filter(q => q.i && q.alive).length; $('foesBar').innerHTML = `<span>${nf === 1 ? 'خصم واحد' : nf === 2 ? 'خصمان' : nf + ' خصوم'}</span>` + G.players.slice(1).map(q => `<i class="${q.alive ? '' : 'out'}" style="background:${q.col}" title="${FACTIONS[q.fac].name}"></i>`).join('');
+  const nf = G.players.filter(q => q.i && q.alive).length; $('foesBar').innerHTML = `<span>${nf === 1 ? 'خصم واحد' : nf === 2 ? 'خصمان' : nf + ' خصوم'}</span>` + G.players.slice(1).map(q => `<i class="${q.alive ? '' : 'out'}" style="background:${q.col}" title="${FACTIONS[q.fac].name}"></i><span class="${q.alive ? '' : 'out'}">${FACTIONS[q.fac].short}</span>`).join('');
   for (const b of $('cards').querySelectorAll('button')) { const k = b.dataset.k, lk = lockOf(0, k), c = BLDS[k] ? BLDS[k].cost : costOf(p, k); b.className = lk ? 'lock' : p.money < c ? 'poor' : ''; if (ui.place === k) b.classList.add('on'); b.querySelector('small').textContent = lk ? 'يتطلب ' + BNAMES[lk] : c; let pr = 0, n = 0; if (UNITS[k]) { const q = p.q[UNITS[k].cat]; n = q.filter(i => i.k === k).length; if (q[0]?.k === k) pr = q[0].t; } else { const w = G.blds.filter(x => x.o === 0 && x.k === k && x.done < 1); n = w.length; if (n) pr = w[0].done; } b.querySelector('u').style.height = pr * 100 + '%'; const em = b.querySelector('em'); em.hidden = !n; em.textContent = n; }
   for (const b of $('cmd').children) b.classList.toggle('on', b.dataset.k === 'move' && ui.mode === 'move' || b.dataset.k === 'fix' && G.blds.some(x => x.o === 0 && x.rep) || b.dataset.k === 'box' && touchBox);
   $('cmd').querySelector('[data-k=dig]').hidden = !FACTIONS[p.fac].dig; $('cmd').querySelector('[data-k=box]').hidden = !matchMedia('(any-pointer:coarse)').matches; hoverAt();
@@ -208,6 +216,7 @@ const zoomBy = f => { zoom(R.cam.z * f, R.w / 2, R.h / 2); }; $('bIn').onclick =
 $('bPause').onclick = () => pause(true); $('bSpeed').onclick = () => { speed = { 1: 1.5, 1.5: 2, 2: 1 }[speed]; $('bSpeed').textContent = '×' + speed; };
 { const v = store.get('sound'); Snd.mode = v === false ? 0 : typeof v === 'number' ? v : 2; } // القيم القديمة true/false ما زالت مقبولة
 const paintSound = () => { $('bSound').textContent = ['صامت', 'بلا كلام', 'الصوت يعمل'][Snd.mode]; }; $('bSound').onclick = () => { Snd.mode = (Snd.mode + 2) % 3; store.set('sound', Snd.mode); paintSound(); if (Snd.mode) wake(); if (Snd.mode < 2) try { speechSynthesis.cancel(); } catch {} }; paintSound();
+$('bVoice').onclick = () => { wake(); Snd.cool.hello = 0; if (Snd.mode < 2) { Snd.mode = 2; store.set('sound', 2); paintSound(); } Snd.announce('hello', true); const v = Snd.lady(); $('voiceNote').textContent = !v ? 'لا يوجد صوت عربي في هذا المتصفح، فستظهر عبارات ليلى مكتوبة. جرّب متصفح Edge أو أضف صوتًا عربيًا من إعدادات اللغة في جهازك.' : Snd.MAN.test(v.name) ? 'المتوفر صوت رجالي فقط، ورُفعت طبقته. متصفح Edge فيه أصوات نسائية عربية.' : 'الصوت: ' + v.name; };
 $('start').onclick = () => { wake(); begin(); }; $('resume').onclick = () => { wake(); const s = store.get('save'); if (s) begin(s); };
 paintMenu(); if (document.fonts) document.fonts.ready.then(hero);
 // عند نشر نسخة جديدة أثناء اللعب تعود المعركة إلى مكانها

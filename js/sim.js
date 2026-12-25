@@ -13,7 +13,7 @@ function newGame(o) {
   const slots = [slot, ...({ 1: [2], 2: [1, 3], 3: [1, 2, 3] })[o.foes].map(k => (slot + k) % 4)];
   const used = { us: 0, su: 0 }, other = o.fac === 'us' ? 'su' : 'us';
   slots.forEach((s, i) => {
-    const fac = i === 0 ? o.fac : o.ally || i % 2 ? other : o.fac;
+    const pick = i && o.foeFac && o.foeFac[i - 1], fac = i === 0 ? o.fac : pick === 'rnd' ? Math.random() < .5 ? 'us' : 'su' : pick || other;
     const col = FACTIONS[fac].colors[used[fac]++];
     G.players.push({
       i, fac, col, team: i === 0 ? 0 : o.ally ? 1 : i, ai: i > 0, alive: true, slot: s, money: o.funds,

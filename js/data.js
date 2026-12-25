@@ -61,14 +61,14 @@ const FACTIONS = {
     name: 'الأمريكيون', short: 'أمريكي', trait: 'أسرع وأبعد مدى، ومشاتهم يتمترسون',
     speed: 1.1, range: 1.08, hp: 1, infCost: 1, vehCost: 1, tnkCost: 1, tnkSpeed: 1.1, tnkHp: 1, infHp: 1, infDmg: 1, dig: true,
     bn: { power: 'محطة توربينات' },
-    colors: ['#2f7cc4', '#2fa8a0', '#7a78d6', '#5aa0e0'],
+    colors: ['#2f7cc4', '#8a63d2', '#2fa88a', '#d8c04a'],
     units: { rifle: 'فرقة رماة', at: 'فريق مضاد للدروع', aa: 'فريق دفاع جوي', miner: 'عربة تعدين', scout: 'عربة استطلاع', tank: 'دبابة مناورة', lynx: 'دبابة خفيفة', sniper: 'دبابة قنص', guided: 'دبابة صواريخ موجهة', repair: 'عربة صيانة', arty: 'مدفع ذاتي الحركة', heli: 'مروحية هجومية', fighter: 'مقاتلة اعتراض', bomber: 'قاذفة سريعة' },
   },
   su: {
-    name: 'السوفييت', short: 'سوفيتي', trait: 'دبابات أثقل وأبطأ وأغلى، وجندي أضعف وأرخص',
+    name: 'السوفييت', short: 'سوفييتي', trait: 'دبابات أثقل وأبطأ وأغلى، وجندي أضعف وأرخص',
     speed: .95, range: 1, hp: 1.15, infCost: .8, vehCost: 1.05, tnkCost: 1.15, tnkSpeed: .84, tnkHp: 1.36, infHp: .85, infDmg: .85, dig: false,
     bn: { power: 'محطة حرارية' },
-    colors: ['#cf3f31', '#dd8a2c', '#a83a6b', '#b5563a'],
+    colors: ['#cf3f31', '#dd8a2c', '#a83a6b', '#8c5a3c'],
     units: { rifle: 'فرقة مجندين', at: 'فريق قاذفات', aa: 'فريق صواريخ جوية', miner: 'قلّابة مناجم', scout: 'سيارة مدرعة', tank: 'دبابة ثقيلة', react: 'دبابة درع تفاعلي', quad: 'دبابة مدافع رشاشة', siege: 'دبابة حصار', repair: 'عربة ورشة', arty: 'راجمة صواريخ', heli: 'مروحية مدرعة', fighter: 'مقاتلة جبهة', bomber: 'قاذفة ثقيلة' },
   },
 };

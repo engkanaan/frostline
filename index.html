@@ -20,9 +20,11 @@
     <p class="wide key"><i style="background:#e8623f;border-radius:9px"></i>قاعدة <i style="background:#fff"></i>نقطة إمداد <i style="background:#f2c23e"></i>ذهب <i style="background:#e0508f"></i>جواهر <i style="background:#c4f3ff"></i>ألماس <i style="background:#b8604a"></i>بيت</p>
     <div class="grp"><h2>حجم الخريطة</h2><div class="seg" id="size"></div></div>
     <div class="grp"><h2>عدد الخصوم</h2><div class="seg" id="foes"></div></div>
+    <div class="grp wide"><h2>من هم الخصوم؟</h2><div id="foeFac"></div></div>
     <div class="grp"><h2>العلاقة بينهم</h2><div class="seg" id="ally"></div></div>
     <div class="grp"><h2>الصعوبة</h2><div class="seg" id="level"></div></div>
     <div class="grp"><h2>موارد البداية</h2><div class="seg" id="funds"></div></div>
+    <div class="wide voice"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#2d6f78"/><path d="M8 64c2-13 12-17 24-17s22 4 24 17z" fill="#46553f"/><path d="M26 45h12v8l-6 5-6-5z" fill="#c98f6b"/><path d="M14 44c-3-24 4-34 18-34s21 10 18 34c-2 5-7 5-8 2l-1-20H23l-1 20c-1 3-6 3-8-2z" fill="#3a2620"/><ellipse cx="32" cy="31" rx="11.5" ry="14" fill="#dba67f"/><path d="M20 27c4-1 9-5 11-10 3 5 8 8 13 9-1-10-5-13-12-13s-12 4-12 14z" fill="#3a2620"/><path d="M25 30h4M35 30h4" stroke="#2a1b17" stroke-width="2.4" stroke-linecap="round"/><path d="M28 38.500q4 3.200 8 0" stroke="#a8443f" stroke-width="2.200" fill="none" stroke-linecap="round"/><path d="M17 31C15 14 24 8 32 8s17 6 15 23" fill="none" stroke="#e8ebe6" stroke-width="3"/><rect x="13" y="28" width="7" height="11" rx="3" fill="#e8ebe6"/><rect x="44" y="28" width="7" height="11" rx="3" fill="#e8ebe6"/><path d="M17 39q3 8 11 6" fill="none" stroke="#e8ebe6" stroke-width="2"/><circle cx="28.500" cy="44.600" r="2" fill="#e8623f"/></svg><div><b>ليلى، غرفة العمليات</b><span id="voiceNote">تبلّغك بانتهاء البناء وجاهزية الوحدات والهجمات عليك.</span></div><button id="bVoice" type="button">جرّب الصوت</button></div>
     <div class="go"><button id="start">ابدأ المعركة</button><button id="resume" class="ghost" hidden>أكمل آخر معركة</button></div>
   </section>
   <section id="techs">
@@ -46,6 +48,7 @@
     <div class="tools"><span id="clock"></span><button id="bIn" title="تقريب" aria-label="تقريب">+</button><button id="bOut" title="إبعاد" aria-label="إبعاد">−</button><button id="bSpeed" title="سرعة اللعبة">×1</button><button id="bSound" title="الصوت">الصوت</button><button id="bPause" title="إيقاف مؤقت (P)">إيقاف</button></div>
   </div>
   <div id="toast" role="status"></div>
+  <div id="herald" role="status" hidden><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#2d6f78"/><path d="M8 64c2-13 12-17 24-17s22 4 24 17z" fill="#46553f"/><path d="M26 45h12v8l-6 5-6-5z" fill="#c98f6b"/><path d="M14 44c-3-24 4-34 18-34s21 10 18 34c-2 5-7 5-8 2l-1-20H23l-1 20c-1 3-6 3-8-2z" fill="#3a2620"/><ellipse cx="32" cy="31" rx="11.5" ry="14" fill="#dba67f"/><path d="M20 27c4-1 9-5 11-10 3 5 8 8 13 9-1-10-5-13-12-13s-12 4-12 14z" fill="#3a2620"/><path d="M25 30h4M35 30h4" stroke="#2a1b17" stroke-width="2.4" stroke-linecap="round"/><path d="M28 38.500q4 3.200 8 0" stroke="#a8443f" stroke-width="2.200" fill="none" stroke-linecap="round"/><path d="M17 31C15 14 24 8 32 8s17 6 15 23" fill="none" stroke="#e8ebe6" stroke-width="3"/><rect x="13" y="28" width="7" height="11" rx="3" fill="#e8ebe6"/><rect x="44" y="28" width="7" height="11" rx="3" fill="#e8ebe6"/><path d="M17 39q3 8 11 6" fill="none" stroke="#e8ebe6" stroke-width="2"/><circle cx="28.500" cy="44.600" r="2" fill="#e8623f"/></svg><div><i>ليلى</i><b></b><small></small></div></div>
   <div id="console">
     <canvas id="mini" width="320" height="320" aria-label="الخريطة المصغرة"></canvas>
     <div id="info"></div>
