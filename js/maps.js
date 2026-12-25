@@ -94,7 +94,7 @@ function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 10139
 const NAMES = [['سهل', 'وادي', 'مضيق', 'هضبة', 'خليج', 'ممر', 'ضفاف', 'تلال'], ['الغربان', 'الرماد', 'النسور', 'الصدى', 'الريح', 'البرق', 'الذئاب', 'الضباب', 'اللؤلؤ', 'السراب']];
 function draftDef(seed, turn) {
   const R = rng(seed * 7919 + 13 + turn * 104729); for (let i = 0; i < 5; i++) R(); const pick = a => a[R() * a.length | 0], th = pick(['pine', 'ice', 'mesa', 'isles', 'farm', 'autumn']), base = MAPS.find(m => m.id === th), n = 74, c = 36.5, B = [], used = [];
-  const spot = (r, lo, hi, tries = 60) => { for (let i = 0; i < tries; i++) { const x = 4 + R() * 33, y = 4 + R() * 33, h = Math.hypot(x - 8, y - 8); if (h < lo || h > hi || used.some(u => Math.hypot(u[0] - x, u[1] - y) < u[2] + r)) continue; used.push([x, y, r]); return [x, y]; } return null; };
+  const spot = (r, lo, hi, tries = 60) => { for (let i = 0; i < tries; i++) { const x = 4 + R() * 33, y = 4 + R() * 33, h = hyp(x - 8, y - 8); if (h < lo || h > hi || used.some(u => hyp(u[0] - x, u[1] - y) < u[2] + r)) continue; used.push([x, y, r]); return [x, y]; } return null; };
   const wet = { pine: .5, ice: .5, mesa: .15, isles: .8, farm: .35, autumn: .5 }[th], isle = R() < wet + .15;
   if (isle) { const r = 7 + R() * 4; B.push(['blob', c, c, r, T.WATER], ['blob', c, c, r * .5, T.GROUND]); used.push([c, c, r + 2]); } else { const k = pick([T.ROCK, T.TREE, T.WATER]); B.push(['blob', c, c, 2.4 + R() * 2.5, k]); used.push([c, c, 6]); }
   const edge = R() < wet; if (edge) { B.push(['blob', c, 2 + R() * 3, 5 + R() * 3, T.WATER]); used.push([c, 4, 9]); }
@@ -107,7 +107,7 @@ function draftDef(seed, turn) {
   for (let i = 0, k = 4 + R() * 4; i < k; i++) { v = spot(2.6, 12, 44); if (v) R() < .5 ? B.push(['blob', ...v, 1.4 + R() * 1.6, T.ROCK]) : B.push(['line', v[0], v[1], v[0] + (R() - .5) * 9, v[1] + (R() - .5) * 9, 1.3 + R() * .5, T.ROCK]); }
   for (let i = 0, k = 6 + R() * 5; i < k; i++) { v = spot(2.2, 11, 46); if (v) B.push(['blob', ...v, 1.3 + R() * 1.7, th === 'mesa' && R() < .6 ? T.ROCK : T.TREE]); }
   // الطرق أخيرًا: تصل كل قاعدة بجارتها، وكل هدف بالطريق، فتضمن أن كل شيء يمكن بلوغه
-  const hub = [19 + R() * 6, 19 + R() * 6]; B.push(['line', 9, 9, ...hub, 1, T.ROAD], ['line', ...hub, n - 1 - hub[1], hub[0], 1, T.ROAD]); for (const p of [...points, ...veins, ...oils.slice(isle ? 1 : 0)]) B.push(['line', p[0], p[1], ...(Math.hypot(p[0] - 9, p[1] - 9) < Math.hypot(p[0] - hub[0], p[1] - hub[1]) ? [9, 9] : hub), .8, T.ROAD]); for (const h of houses) B.push(['line', h[0], h[1] + 3, ...hub, .5, T.GROUND]);
+  const hub = [19 + R() * 6, 19 + R() * 6]; B.push(['line', 9, 9, ...hub, 1, T.ROAD], ['line', ...hub, n - 1 - hub[1], hub[0], 1, T.ROAD]); for (const p of [...points, ...veins, ...oils.slice(isle ? 1 : 0)]) B.push(['line', p[0], p[1], ...(hyp(p[0] - 9, p[1] - 9) < hyp(p[0] - hub[0], p[1] - hub[1]) ? [9, 9] : hub), .8, T.ROAD]); for (const h of houses) B.push(['line', h[0], h[1] + 3, ...hub, .5, T.GROUND]);
   const roads = B.filter(b => b[b.length - 1] === T.ROAD), rest = B.filter(b => b[b.length - 1] !== T.ROAD); return { ...base, id: 'rnd:' + seed, name: pick(NAMES[0]) + ' ' + pick(NAMES[1]), info: 'خريطة مولّدة رقم ' + seed, n, m: 98, l: 134, city: false, points, veins, houses, oils, fields, make(m) { for (const [k, ...a] of [...rest, ...roads]) m[k](...a); } };
 }
 // يفحص أن كل ما يُحتل أو يُجمع يمكن بلوغه برًا، ما عدا محطات الجزر
@@ -132,37 +132,37 @@ function buildFrom(def, size) {
     blob(cx, cy, r, v) {
       cx = sc(cx); cy = sc(cy); r *= F;
       for (let y = Math.floor(cy - r - 1); y <= cy + r + 1; y++) for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) {
-        const a = Math.atan2(y - cy, x - cx), w = r > 2 ? wob[Math.floor((a + Math.PI) / 6.284 * 15.9)] : 0;
-        if (x >= 0 && y >= 0 && x < n && y < n && Math.hypot(x - cx, y - cy) <= r + w - .2) set(x, y, v);
+        const a = atanD(y - cy, x - cx), w = r > 2 ? wob[Math.floor((a + Math.PI) / 6.284 * 15.9)] : 0;
+        if (x >= 0 && y >= 0 && x < n && y < n && hyp(x - cx, y - cy) <= r + w - .2) set(x, y, v);
       }
     },
     line(x0, y0, x1, y1, w, v) {
-      x0 = sc(x0); y0 = sc(y0); x1 = sc(x1); y1 = sc(y1); w *= v === T.ROAD ? F ** .4 : F ** .8;
-      const c = new Set(), L = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2);
-      for (let i = 0; i <= L; i++) { const cx = x0 + (x1 - x0) * i / L, cy = y0 + (y1 - y0) * i / L; for (let y = Math.floor(cy - w); y <= cy + w; y++) for (let x = Math.floor(cx - w); x <= cx + w; x++) if (x >= 0 && y >= 0 && x < n && y < n && Math.hypot(x - cx, y - cy) <= w) c.add(y * n + x); }
+      x0 = sc(x0); y0 = sc(y0); x1 = sc(x1); y1 = sc(y1); w *= v === T.ROAD ? powD(F, .4) : powD(F, .8);
+      const c = new Set(), L = Math.ceil(hyp(x1 - x0, y1 - y0) * 2);
+      for (let i = 0; i <= L; i++) { const cx = x0 + (x1 - x0) * i / L, cy = y0 + (y1 - y0) * i / L; for (let y = Math.floor(cy - w); y <= cy + w; y++) for (let x = Math.floor(cx - w); x <= cx + w; x++) if (x >= 0 && y >= 0 && x < n && y < n && hyp(x - cx, y - cy) <= w) c.add(y * n + x); }
       for (const i of c) set(i % n, i / n | 0, v);
     },
     rect(x0, y0, x1, y1, v) { x0 = Math.round(sc(x0)); y0 = Math.round(sc(y0)); x1 = Math.round(sc(x1)); y1 = Math.round(sc(y1)); for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, v); },
   };
   def.make(m);
-  const clear = (cx, cy, r) => { for (const [a, b] of rot(cx, cy)) for (let y = Math.max(0, Math.floor(b - r)); y <= Math.min(n - 1, b + r); y++) for (let x = Math.max(0, Math.floor(a - r)); x <= Math.min(n - 1, a + r); x++) if (Math.hypot(x - a, y - b) <= r && !PASS[t[y * n + x]]) t[y * n + x] = T.GROUND; };
+  const clear = (cx, cy, r) => { for (const [a, b] of rot(cx, cy)) for (let y = Math.max(0, Math.floor(b - r)); y <= Math.min(n - 1, b + r); y++) for (let x = Math.max(0, Math.floor(a - r)); x <= Math.min(n - 1, a + r); x++) if (hyp(x - a, y - b) <= r && !PASS[t[y * n + x]]) t[y * n + x] = T.GROUND; };
   const S0 = Math.round(sc(8)), home = [S0 - 4, S0 + 7, 'gold'], P0 = def.points.map(p => p.map(v => Math.round(sc(v)))), V0 = [home, ...def.veins.map(([x, y, k]) => [Math.round(sc(x)), Math.round(sc(y)), k])];
   clear(S0, S0, 8.5);
   for (const p of P0) clear(p[0], p[1], 2.3);
   for (const v of V0) clear(v[0], v[1], 3);
   const seen = new Set(), points = [];
   for (const p of P0) for (const [x, y] of rot(p[0], p[1])) {
-    if (points.some(q => Math.hypot(q.x - x, q.y - y) < 5)) continue;
+    if (points.some(q => hyp(q.x - x, q.y - y) < 5)) continue;
     if (!seen.has(y * n + x)) { seen.add(y * n + x); points.push({ x, y, o: -1, by: -1, cap: 0 }); }
   }
-  const starts = rot(S0, S0), far = (x, y, d) => starts.every(s => Math.hypot(s[0] - x, s[1] - y) > d);
+  const starts = rot(S0, S0), far = (x, y, d) => starts.every(s => hyp(s[0] - x, s[1] - y) > d);
   // بيوت محايدة
   const houses = [], taken = new Set();
   for (const [hx, hy, w0, h0, st = 0] of def.houses) {
     let x = Math.round(sc(hx)), y = Math.round(sc(hy)), w = w0, h = h0;
     for (let i = 0; i < 4; i++) {
       const cells = []; for (let b = -1; b <= h; b++) for (let a = -1; a <= w; a++) cells.push([x + a, y + b]);
-      const ok = cells.every(([a, b]) => a > 0 && b > 0 && a < n - 1 && b < n - 1 && !taken.has(b * n + a)) && far(x + w / 2, y + h / 2, 9) && points.every(p => Math.hypot(p.x + .5 - x - w / 2, p.y + .5 - y - h / 2) > 3);
+      const ok = cells.every(([a, b]) => a > 0 && b > 0 && a < n - 1 && b < n - 1 && !taken.has(b * n + a)) && far(x + w / 2, y + h / 2, 9) && points.every(p => hyp(p.x + .5 - x - w / 2, p.y + .5 - y - h / 2) > 3);
       if (ok) { houses.push({ x, y, w, h, st }); for (const [a, b] of cells) { taken.add(b * n + a); if (!PASS[t[b * n + a]]) t[b * n + a] = T.GROUND; } }
       [x, y, w, h] = [n - y - h, x, h, w];
     }
@@ -170,14 +170,14 @@ function buildFrom(def, size) {
   // محطات النفط متجاورة؛ تُسوّى الأرض تحتها فقط، فتبقى الجزر جزرًا
   const oils = []; for (const [ox, oy, cnt] of def.oils || []) for (let j = 0; j < cnt; j++) {
     let x = Math.round(sc(ox)) + j * 3, y = Math.round(sc(oy)) + (j % 2);
-    for (let i = 0; i < 4; i++) { const cells = []; for (let b = -1; b <= 2; b++) for (let a = -1; a <= 2; a++) cells.push([x + a, y + b]); if (cells.every(([a, b]) => a > 0 && b > 0 && a < n - 1 && b < n - 1) && !cells.slice(5, 7).concat(cells.slice(9, 11)).some(([a, b]) => taken.has(b * n + a)) && far(x + 1, y + 1, 9) && points.every(p => Math.hypot(p.x - x - .5, p.y - y - .5) > 2.8)) { oils.push({ x, y }); for (const [a, b] of cells) { taken.add(b * n + a); if (!PASS[t[b * n + a]]) t[b * n + a] = T.GROUND; } } [x, y] = [n - y - 2, x]; }
+    for (let i = 0; i < 4; i++) { const cells = []; for (let b = -1; b <= 2; b++) for (let a = -1; a <= 2; a++) cells.push([x + a, y + b]); if (cells.every(([a, b]) => a > 0 && b > 0 && a < n - 1 && b < n - 1) && !cells.slice(5, 7).concat(cells.slice(9, 11)).some(([a, b]) => taken.has(b * n + a)) && far(x + 1, y + 1, 9) && points.every(p => hyp(p.x - x - .5, p.y - y - .5) > 2.8)) { oils.push({ x, y }); for (const [a, b] of cells) { taken.add(b * n + a); if (!PASS[t[b * n + a]]) t[b * n + a] = T.GROUND; } } [x, y] = [n - y - 2, x]; }
   }
   // حقول: زخرفة أرضية لا تعيق الحركة
   const field = new Uint8Array(n * n); for (const [fx, fy, fw, fh, k] of def.fields || []) { let x = Math.round(sc(fx)), y = Math.round(sc(fy)), w = Math.round(fw * F ** .7), h = Math.round(fh * F ** .7); for (let i = 0; i < 4; i++) { for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < n && Y < n) field[Y * n + X] = 1 + k + (i % 2) * 8; } [x, y, w, h] = [n - y - h, x, h, w]; } }
   // عروق المعادن
   const gold = [], at = new Set();
   for (const [vx, vy, k] of V0) for (const [cx, cy] of rot(vx, vy)) for (let y = cy - 2; y <= cy + 2; y++) for (let x = cx - 2; x <= cx + 2; x++) {
-    const i = y * n + x; if (x < 1 || y < 1 || x >= n - 1 || y >= n - 1 || Math.hypot(x - cx, y - cy) > (k === 'gold' ? 1.9 : 1.5) || !PASS[t[i]] || t[i] === T.BRIDGE || taken.has(i) || at.has(i) || points.some(p => Math.hypot(p.x - x, p.y - y) < 1.8)) continue;
+    const i = y * n + x; if (x < 1 || y < 1 || x >= n - 1 || y >= n - 1 || hyp(x - cx, y - cy) > (k === 'gold' ? 1.9 : 1.5) || !PASS[t[i]] || t[i] === T.BRIDGE || taken.has(i) || at.has(i) || points.some(p => hyp(p.x - x, p.y - y) < 1.8)) continue;
     at.add(i); gold.push({ x, y, k, a: ORE[k].a, m: ORE[k].a });
   }
   return { def, n, t, points, starts, houses, gold, oils, field };

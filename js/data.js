@@ -134,4 +134,19 @@ const LEVELS = {
   hard: { name: 'صعب', think: .8, first: 160, gap: 65, stay: 200, wave: 9, max: 28, army: 60, reach: 9, ships: 2 },
 };
 
-if (typeof module !== 'undefined') Object.assign(globalThis, { TILE, T, PASS, DMG, UNITS, BLDS, FACTIONS, BNAMES, DESC, INCOME, CAP, LEVELS, ORE, SIZES, RANK, POWER, bname, DROP, BRIDGE, TAKE, HNAME });
+// ---------- رياضيات متطابقة على كل المتصفحات ----------
+// Math.sin وأخواتها تختلف في الخانة الأخيرة من متصفح إلى آخر، وفرق صغير يكفي ليرى كل لاعب معركة مختلفة. الجمع والضرب والجذر متطابقة دائمًا.
+const hyp = (a, b) => Math.sqrt(a * a + b * b);
+function sinD(x) {
+  x -= Math.round(x / 6.283185307179586) * 6.283185307179586; if (x > 1.5707963267948966) x = 3.141592653589793 - x; else if (x < -1.5707963267948966) x = -3.141592653589793 - x;
+  const q = x * x; return x * (1 - q / 6 * (1 - q / 20 * (1 - q / 42 * (1 - q / 72 * (1 - q / 110 * (1 - q / 156 * (1 - q / 210)))))));
+}
+const cosD = x => sinD(x + 1.5707963267948966);
+function atanD(y, x) {
+  const X = Math.abs(x), Y = Math.abs(y); if (!X && !Y) return 0; let z = X > Y ? Y / X : X / Y, b = 0; if (z > .41421356) { z = (z - 1) / (z + 1); b = .7853981633974483; }
+  const q = z * z; let a = b + z * (1 - q * (1 / 3 - q * (1 / 5 - q * (1 / 7 - q * (1 / 9 - q * (1 / 11 - q * (1 / 13 - q * (1 / 15 - q / 17))))))));
+  if (Y >= X) a = 1.5707963267948966 - a; if (x < 0) a = 3.141592653589793 - a; return y < 0 ? -a : a;
+}
+const powD = (a, b) => Math.round(a ** b * 1e6) / 1e6;
+
+if (typeof module !== 'undefined') Object.assign(globalThis, { hyp, sinD, cosD, atanD, powD, TILE, T, PASS, DMG, UNITS, BLDS, FACTIONS, BNAMES, DESC, INCOME, CAP, LEVELS, ORE, SIZES, RANK, POWER, bname, DROP, BRIDGE, TAKE, HNAME });

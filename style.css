@@ -63,6 +63,29 @@ h2{font-size:17px;font-weight:700;margin-bottom:8px}
 .go{display:flex;gap:12px;flex-wrap:wrap}
 #start{background:var(--fac);font:400 28px/1.2 Lalezar,sans-serif;padding:12px 48px;flex:1 1 260px;transition:background .2s}
 #start:hover{filter:brightness(1.15)}
+#start:disabled{opacity:.45;cursor:default;filter:none}
+/* غرفة الأصدقاء */
+#room{background:#243138;border-radius:8px;padding:16px}
+#room p{color:var(--mut);font-size:15px}
+#room .two+p{margin-top:12px}
+#room p.bad{color:#ffb3a6;margin-top:12px}
+#room input{font:inherit;color:var(--ink);background:#151e23;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:6px 12px;width:100%}
+#room input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#rCode{letter-spacing:.14em;text-transform:uppercase}
+.ro{display:grid;grid-template-columns:1fr auto 1fr auto;gap:12px;align-items:end;margin-top:14px}
+.ro.two{grid-template-columns:1fr 1fr;align-items:center}
+.ro label{font-size:14px;color:var(--mut)}
+#room .seg{background:#1a2429}
+.ro .bots{display:flex;align-items:center;gap:12px}.ro .bots .seg{flex:1}.ro .bots span{font-size:15px}
+.rc{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.rc div{flex:1;display:flex;align-items:baseline;gap:14px}.rc span{color:var(--mut);font-size:15px}
+.rc b{font:400 40px/1.1 Lalezar,sans-serif;letter-spacing:.1em}
+#room ul{list-style:none;margin:14px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+#room li{background:#1a2429;border-radius:6px;padding:10px 14px;border-bottom:4px solid #5c6b71}
+#room li.us{border-color:var(--us)}#room li.su{border-color:var(--su)}
+#room li b{display:block}#room li span{font-size:14px;color:var(--mut)}
+.hosting #resume,.hosting .solo,.guest .solo,.guest #setup .grp:not(#friends),.guest #setup .key,.guest .go{display:none}
+#wait{position:absolute;top:84px;left:50%;transform:translateX(-50%);background:#10181ce6;border-radius:6px;padding:8px 18px;z-index:3}
 .ghost{border:2px solid #60737b;background:none;flex:0 1 auto;font-weight:600}
 #how{padding-bottom:48px}
 #how p{max-width:75ch;color:#dbe3e2}
@@ -178,3 +201,4 @@ h2{font-size:17px;font-weight:700;margin-bottom:8px}
  .tools button{padding:2px 7px}
  #sheet dl{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+@media(max-width:640px){.ro,.ro.two{grid-template-columns:1fr}.ro .bots{flex-wrap:wrap}}
