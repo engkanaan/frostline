@@ -3,12 +3,13 @@
 import sys, os, json, io, base64
 import numpy as np
 from PIL import Image
-here = os.path.dirname(os.path.abspath(__file__)); root = os.path.join(here, '../..'); M = json.load(open(os.path.join(here, 'manifest.json'), encoding='utf8')); SH = {s['id']: s for s in M['sheets']}; orig = os.environ.get('ART_SRC', '/home/claude/art')
+here = os.path.dirname(os.path.abspath(__file__)); root = os.path.join(here, '../..'); M = json.load(open(os.path.join(here, 'manifest.json'), encoding='utf8')); SH = {s['id']: s for s in M['sheets']}; IT = {i['key']: i for i in M['items']}; PK = json.load(open(os.path.join(here, 'packs.json'), encoding='utf8')); orig = os.environ.get('ART_SRC', '/home/claude/art')
 os.makedirs(os.path.join(root, 'art'), exist_ok=True); js = os.path.join(root, 'art/art.js'); D = json.loads(open(js, encoding='utf8').read().split('\nObject.assign(ART, ', 1)[1].rsplit(');', 1)[0]) if os.path.exists(js) and 'Object.assign(ART, {"' in open(js, encoding='utf8').read() else {}
 def box(m): y, x = np.where(m); return x.min(), y.min(), x.max() + 1, y.max() + 1
 bad = 0
 for arg in sys.argv[1:]:
-    sid, f = arg.split('=', 1); im = Image.open(f).convert('RGBA'); a = np.array(im); s = SH[sid]
+    sid, f = arg.split('=', 1); im = Image.open(f).convert('RGBA'); a = np.array(im); s = SH.get(sid); g = 2; pack = PK.get(sid)
+    if pack: g = pack['n']; s = {'cells': [k and IT[k] for k in pack['cells']]}
     if (a[..., 3] < 10).mean() < .05: # بلا شفافية: تُزال الخلفية البيضاء المتصلة بالأطراف
         from collections import deque
         W = (a[..., :3].min(2) > 238); H, L = W.shape; seen = np.zeros_like(W); q = deque([(y, x) for y in range(H) for x in (0, L // 2, L - 1)] + [(y, x) for x in range(L) for y in (0, H // 2, H - 1)])
@@ -16,11 +17,11 @@ for arg in sys.argv[1:]:
             y, x = q.popleft()
             if 0 <= y < H and 0 <= x < L and W[y, x] and not seen[y, x]: seen[y, x] = True; q.extend([(y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)])
         a[seen, 3] = 0; im = Image.fromarray(a); print(sid, 'white background removed')
-    o = np.array(Image.open(os.path.join(orig, s['file'])).convert('RGBA'))[..., 3]; w, h = im.size[0] // 2, im.size[1] // 2
+    w, h = im.size[0] / g, im.size[1] / g; o = None if pack else np.array(Image.open(os.path.join(orig, s['file'])).convert('RGBA'))[..., 3]
     for i, c in enumerate(s['cells']):
         if not c: continue
-        x, y = i % 2, i // 2; cell = im.crop((x * w, y * h, x * w + w, y * h + h)); m = np.array(cell)[..., 3] > 128; O = o[y * 512:y * 512 + 512, x * 512:x * 512 + 512] > 128
-        if m.sum() < 500: print('  !!', c['key'], 'missing'); bad += 1; continue
+        x, y = i % g, i // g; cell = im.crop(tuple(round(v) for v in (x * w, y * h, x * w + w, y * h + h))); m = np.array(cell)[..., 3] > 128; O = (np.array(Image.open(os.path.join(orig, c['file'])).convert('RGBA'))[..., 3] if pack else o[y * 512:y * 512 + 512, x * 512:x * 512 + 512]) > 128
+        if m.sum() < 200: print('  !!', c['key'], 'missing'); bad += 1; continue
         b, t = box(m), box(O); out = Image.new('RGBA', (512, 512)); p = cell.convert('RGBa').resize((t[2] - t[0], t[3] - t[1]), Image.LANCZOS, box=tuple(map(float, b))).convert('RGBA'); out.paste(p, (int(t[0]), int(t[1]))); n = np.array(out)[..., 3] > 128; iou = (n & O).sum() / (n | O).sum(); bad += iou < .85
         buf = io.BytesIO(); out.save(buf, 'WEBP', quality=88, method=6, alpha_quality=95); D[c['key']] = {'s': c['scale'], 'x': c['ox'], 'y': c['oy'], 'u': 'data:image/webp;base64,' + base64.b64encode(buf.getvalue()).decode()}; print('  ' + ('!!' if iou < .85 else 'ok'), c['key'], f'match {iou:.3f}', len(buf.getvalue()) // 1024, 'KB')
 open(js, 'w', encoding='utf8').write('// رسوم محسّنة، يكتبها tools/art/import.py. احذف محتواها لتعود الرسوم الأصلية\nObject.assign(ART, ' + json.dumps(D, separators=(',', ':')) + ');\n'); print(len(D), 'sprites', os.path.getsize(js) // 1024, 'KB', 'problems', bad)

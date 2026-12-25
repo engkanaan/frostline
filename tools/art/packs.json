@@ -1,0 +1,104 @@
+{
+ "us_vehicles_all": {
+  "n": 5,
+  "name": "مركبات الأمريكيين كلها، والمعادن",
+  "cells": [
+   "us_tank_body",
+   "us_tank_turret",
+   "us_lynx_body",
+   "us_lynx_turret",
+   "us_sniper_body",
+   "us_sniper_turret",
+   "us_guided_body",
+   "us_guided_turret",
+   "us_arty_body",
+   "us_arty_turret",
+   "us_scout_body",
+   "us_scout_turret",
+   "us_caru_body",
+   "us_caru_turret",
+   "us_miner_body",
+   "us_mcu_body",
+   "us_repair_body",
+   "us_hauler_body",
+   "us_heli_body",
+   "us_fighter_body",
+   "us_bomber_body",
+   "n_gold",
+   "n_gem",
+   "n_dia"
+  ]
+ },
+ "su_vehicles_all": {
+  "n": 5,
+  "name": "مركبات السوفييت كلها",
+  "cells": [
+   "su_tank_body",
+   "su_tank_turret",
+   "su_react_body",
+   "su_react_turret",
+   "su_quad_body",
+   "su_quad_turret",
+   "su_siege_body",
+   "su_siege_turret",
+   "su_arty_body",
+   "su_arty_turret",
+   "su_scout_body",
+   "su_scout_turret",
+   "su_cars_body",
+   "su_cars_turret",
+   "su_miner_body",
+   "su_mcu_body",
+   "su_repair_body",
+   "su_hauler_body",
+   "su_heli_body",
+   "su_fighter_body",
+   "su_bomber_body"
+  ]
+ },
+ "su_buildings_a": {
+  "n": 3,
+  "name": "مباني السوفييت 1",
+  "cells": [
+   "su_hq",
+   "su_barracks",
+   "su_power",
+   "su_depot",
+   "su_smelter",
+   "su_factory",
+   "su_radar",
+   null,
+   null
+  ]
+ },
+ "su_buildings_b": {
+  "n": 3,
+  "name": "مباني السوفييت 2",
+  "cells": [
+   "su_lab",
+   "su_helipad",
+   "su_airfield",
+   "su_tower",
+   "su_sam",
+   "su_expand",
+   "su_fob",
+   null,
+   null
+  ]
+ },
+ "rest_buildings": {
+  "n": 3,
+  "name": "مبنيان أمريكيان، والبيوت، ومحطة النفط",
+  "cells": [
+   "us_expand",
+   "us_fob",
+   "n_oil",
+   "n_house0_2",
+   "n_house0_3",
+   "n_house1_3",
+   "n_house2_2",
+   "n_house3_3",
+   "n_house4_2"
+  ]
+ }
+}
