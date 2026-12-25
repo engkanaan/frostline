@@ -1,7 +1,46 @@
 {
+ "ore_all": {
+  "n": 4,
+  "name": "الذهب والجواهر والألماس",
+  "cells": [
+   "n_gold_0",
+   "n_gold_1",
+   "n_gold_2",
+   "n_gold_3",
+   "n_gem_0",
+   "n_gem_1",
+   "n_gem_2",
+   "n_gem_3",
+   "n_dia_0",
+   "n_dia_1",
+   "n_dia_2",
+   "n_dia_3",
+   "n_gold_low",
+   "n_gem_low",
+   "n_dia_low"
+  ]
+ },
+ "ui_all": {
+  "n": 4,
+  "name": "زينة لوحة الأوامر",
+  "cells": [
+   "ui_us_card",
+   "ui_us_cardon",
+   "ui_us_btn",
+   "ui_us_btnon",
+   "ui_us_map",
+   "ui_su_map",
+   null,
+   null,
+   "ui_su_card",
+   "ui_su_cardon",
+   "ui_su_btn",
+   "ui_su_btnon"
+  ]
+ },
  "us_vehicles_all": {
   "n": 5,
-  "name": "مركبات الأمريكيين كلها، والمعادن",
+  "name": "مركبات الأمريكيين كلها",
   "cells": [
    "us_tank_body",
    "us_tank_turret",
@@ -23,10 +62,7 @@
    "us_hauler_body",
    "us_heli_body",
    "us_fighter_body",
-   "us_bomber_body",
-   "n_gold",
-   "n_gem",
-   "n_dia"
+   "us_bomber_body"
   ]
  },
  "su_vehicles_all": {

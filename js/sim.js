@@ -274,11 +274,11 @@ function waypoint(u, gx, gy) {
 function order(ids, type, x, y, tid) {
   const us = ids.map(get).filter(u => u && !isB(u)); if (!us.length) return;
   if (type === 'stop') { for (const u of us) { u.ord = null; u.tg = 0; u.hx = u.x; u.hy = u.y; u.hold = 1; } return; }
-  if (type === 'dig') { for (const u of us) digIn(u); return; }
+  if (type === 'dig') { const L = us.filter(canDig), all = L.length && L.every(u => u.dig > 0); for (const u of L) all ? digOut(u) : digIn(u); return; } // ضغطة ثانية تفك التمترس
   if (type === 'bridge') { const i = tid >> 1, e = W.bridges[i].ends[tid & 1]; for (const u of us) if (u.k === 'eng' || u.k === 'sapper') { setGoal(u, 'bridge', e.x, e.y); u.ord.b = i; } return; }
   if (type === 'take') { const b = get(tid); for (const u of us) if (b && u.k === 'eng') { setGoal(u, 'take', b.x, (b.ty + b.h + .5) * TILE); u.ord.id = tid; } return; }
   if (type === 'enter') { const b = get(tid); for (const u of us) if (b && u !== b && boards(u.k, b)) { setGoal(u, 'enter', b.x, isB(b) ? (b.ty + b.h + .5) * TILE : b.y); u.ord.id = tid; } return; }
-  if (type === 'atk') { for (const u of us) { const t = get(tid); if (!t) continue; if (u.dig >= 1 && canHit(u, t) && gap(u, t) <= rangeOf(u)) { u.tg = tid; continue; } if (canHit(u, t)) { u.dig = 0; u.ord = { t: 'atk', id: tid }; u.tg = tid; } else setGoal(u, 'amove', t.x, t.y); u.stuck = 0; u.wt = 0; } return; }
+  if (type === 'atk') { for (const u of us) { const t = get(tid); if (!t) continue; if (u.dig >= 1 && canHit(u, t) && gap(u, t) <= rangeOf(u)) { u.tg = tid; continue; } if (canHit(u, t)) { digOut(u); u.ord = { t: 'atk', id: tid }; u.tg = tid; } else setGoal(u, 'amove', t.x, t.y); u.stuck = 0; u.wt = 0; } return; }
   const cols = Math.ceil(Math.sqrt(us.length)), sp = us.some(u => UNITS[u.k].cat !== 'inf') ? 38 : 27;
   const cx = us.reduce((s, u) => s + u.x, 0) / us.length, cy = us.reduce((s, u) => s + u.y, 0) / us.length, a = atanD(y - cy, x - cx);
   const rank = { tank: 0, scout: 1, rifle: 1, at: 2, aa: 3, miner: 3, heli: 2, repair: 3, arty: 4 };
@@ -291,7 +291,7 @@ function order(ids, type, x, y, tid) {
 function setGoal(u, type, x, y) {
   x = clamp(x, 12, W.size - 12); y = clamp(y, 12, W.size - 12);
   if (UNITS[u.k].cat !== 'air' && blocked(x, y)) { const [a, b] = nearestFree(x / TILE | 0, y / TILE | 0); x = (a + .5) * TILE; y = (b + .5) * TILE; }
-  u.ord = { t: type, x, y }; u.tg = 0; u.dig = 0; u.work = 0; u.hx = x; u.hy = y; u.stuck = 0; u.wt = 0;
+  digOut(u); u.ord = { t: type, x, y }; u.tg = 0; u.work = 0; u.hx = x; u.hy = y; u.stuck = 0; u.wt = 0;
 }
 
 // ---------- خطوة المحاكاة ----------
@@ -355,14 +355,16 @@ function stepUnit(u) {
   else if (!u.ord && !u.tg && hyp(u.hx - u.x, u.hy - u.y) > 90) { if (go(u, u.hx, u.hy, d, air)) { u.hx = u.x; u.hy = u.y; } }
 }
 // ---------- الخنادق ----------
+const canDig = u => u.k === 'rifle' && !!FACTIONS[G.players[u.o].fac].dig; // الرماة فقط
+function digOut(u) { if (!u.dig) return; const was = u.dig; u.dig = 0; u.hx = u.x; u.hy = u.y; W.ev.push({ t: 'undig', x: u.x, y: u.y, a: u.da, o: u.o, full: was >= 1 }); }
 function digIn(u) {
-  if (UNITS[u.k].cat !== 'inf' || !UNITS[u.k].dmg || !FACTIONS[G.players[u.o].fac].dig || u.dig > 0) return;
+  if (!canDig(u) || u.dig > 0) return;
   const free = G.trench.find(q => hyp(q.x - u.x, q.y - u.y) < 44 && !G.units.some(v => v !== u && v.dig > 0 && hyp(v.x - q.x, v.y - q.y) < 20));
   if (free && !blocked(free.x, free.y)) { u.x = free.x; u.y = free.y; u.da = free.a; u.quick = 1; } else { u.da = u.a; u.quick = 0; }
   u.ord = null; u.tg = 0; u.hx = u.x; u.hy = u.y; u.dig = .01;
 }
 function stepDug(u, d) {
-  if (u.dig < 1) { u.dig = Math.min(1, u.dig + DT / (u.quick ? .6 : 2.5)); if (u.dig >= 1 && !u.quick) { G.trench.push({ x: u.x, y: u.y, a: u.da }); if (G.trench.length > 120) G.trench.shift(); } return; }
+  if (u.dig < 1) { u.dig = Math.min(1, u.dig + DT / (u.quick ? .6 : 2.5)); if (!u.quick && (G.tick + u.id) % 14 === 0) W.ev.push({ t: 'shovel', x: u.x, y: u.y, a: u.da, o: u.o }); if (u.dig >= 1) W.ev.push({ t: 'dug', x: u.x, y: u.y, a: u.da, o: u.o }); if (u.dig >= 1 && !u.quick) { G.trench.push({ x: u.x, y: u.y, a: u.da }); if (G.trench.length > 120) G.trench.shift(); } return; }
   u.hx = u.x; u.hy = u.y; const R = rangeOf(u); let t = u.tg && get(u.tg); if (t && (t.hp <= 0 || gap(u, t) > R || !sees(u.o, t))) t = null;
   if (!t) { u.tg = (G.tick + u.id) % 6 === 0 ? acquire(u, R) : 0; t = u.tg && get(u.tg); }
   if (t) { const a = atanD(t.y - u.y, t.x - u.x); u.t = turn(u.t, a, .25); if (u.cd <= 0 && Math.abs(turn(u.t, a, .01) - u.t) < .02) fire(u, t, d); }
@@ -705,7 +707,7 @@ function aiThink(p) {
   // التحصّن في البيوت وحفر الخنادق
   const held = own.filter(b => b.k === 'house').reduce((s, b) => s + b.in.length, 0);
   if (held < 6 && idle.length > 1) { const h = G.blds.filter(b => b.k === 'house' && (b.o < 0 || b.o === p.i && b.in.length < 3) && dist(b, hq) < W.size * .5 && !(M.sent['h' + b.id] > G.time)).sort((a, b) => dist(a, hq) - dist(b, hq))[0], u = idle.find(u => u.k === 'rifle'); if (h && u) { M.sent['h' + h.id] = G.time + 25; order([u.id], 'enter', 0, 0, h.id); } }
-  if (FACTIONS[p.fac].dig) for (const u of free) if (!u.ord && !u.tg && !u.dig && UNITS[u.k].cat === 'inf' && rnd() < .3) digIn(u);
+  if (FACTIONS[p.fac].dig) for (const u of free) if (!u.ord && !u.tg && !u.dig && canDig(u) && rnd() < .3) digIn(u);
   // الهجوم على موجات
   const foes = G.blds.filter(b => foe(p.i, b.o) && b.k !== 'oil'); if (!foes.length) return;
   const closest = c => foes.reduce((m, b) => { const s = dist(b, c) + (b.k === 'tower' ? 150 : 0); return s < m.s ? { s, b } : m; }, { s: 1e9 }).b;
@@ -722,4 +724,4 @@ function aiPlace(p, k, hq) {
   if (best) placeBld(p.i, k, best[0], best[1]);
 }
 
-if (typeof module !== 'undefined') module.exports = { exec, check, stateHash, won, rnd, set ME(v) { ME = v; }, newGame, step, saveGame, loadGame, order, enqueue, placeBld, field, pickOre, addUnit, addBld, dropAt, deploy, canDeploy, canTake, sellBld, canPlace, blowBridge, reblock, addUnit, reblock, get G() { return G; }, get W() { return W; } };
+if (typeof module !== 'undefined') module.exports = { exec, check, canDig, stateHash, won, rnd, set ME(v) { ME = v; }, newGame, step, saveGame, loadGame, order, enqueue, placeBld, field, pickOre, addUnit, addBld, dropAt, deploy, canDeploy, canTake, sellBld, canPlace, blowBridge, reblock, addUnit, reblock, get G() { return G; }, get W() { return W; } };

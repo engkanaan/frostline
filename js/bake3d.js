@@ -97,7 +97,7 @@ function house3(w, h, v, snow, on, st = 0) {
 // التجهيز المسبق على دفعات صغيرة كي لا تتوقف الشاشة
 const BQ = []; let bqOn = false;
 function bakeSoon(fn) { BQ.push(fn); if (bqOn) return; bqOn = true; const go = () => { const f = BQ.shift(); if (!f) { bqOn = false; return; } try { f(); } finally { setTimeout(go, 12); } }; setTimeout(go, 12); }
-function prebake() { for (const p of G.players) for (const k of ['rifle', 'eng', 'at', 'aa', 'sapper']) for (let d = 0; d < 8; d++) bakeSoon(() => { manB = 0; man3(k, p.fac, p.col, d, 0, false, 0); }); for (const p of G.players) for (const k in D3) if (BLDS[k]) bakeSoon(() => bld3(k, p.fac, p.col)); }
+function prebake() { for (const k of new Set(G.gold.map(o => o.k))) for (let v = 0; v < 8; v++) bakeSoon(() => lode(k, v, 3)); for (const p of G.players) for (const k of ['rifle', 'eng', 'at', 'aa', 'sapper']) for (let d = 0; d < 8; d++) bakeSoon(() => { manB = 0; man3(k, p.fac, p.col, d, 0, false, 0); }); for (const p of G.players) for (const k in D3) if (BLDS[k]) bakeSoon(() => bld3(k, p.fac, p.col)); }
 // ---------- الطائرات الكبيرة: مجسمات بزوايا محفوظة ----------
 Mesh.prototype.hull = function (x, y, z, len, prof, col, band, ry = 1) { // جسم انسيابي على محور x؛ prof نصف القطر عند t من 0 إلى 1، وband لون حسب t
   const n = 18, m = 22; for (let j = 0; j < n; j++) { const t0 = j / n, t1 = (j + 1) / n, r0 = prof(t0), r1 = prof(t1), k = (band && band((t0 + t1) / 2)) || col, sl = (r0 - r1) / (len / n); for (let i = 0; i < m; i++) { const a = i / m * 6.2832, b = (i + 1) / m * 6.2832, c = (a + b) / 2, p = (q, t, r) => [x + t * len, y + Math.cos(q) * r * ry, z + Math.sin(q) * r], l = Math.hypot(1, sl); this.face([p(a, t0, r0), p(a, t1, r1), p(b, t1, r1), p(b, t0, r0)], i % 2 ? k : dark(k, .035), [sl / l, Math.cos(c) / l, Math.sin(c) / l]); } } return this;
@@ -157,32 +157,111 @@ Mesh.prototype.limb = function (a, b, r0, r1, col, n = 9) { // عضو مستدي
   const d = [0, 1, 2].map(i => b[i] - a[i]), l = Math.hypot(...d) || 1, w = d.map(v => v / l), u0 = Math.abs(w[2]) < .9 ? [-w[1], w[0], 0] : [1, 0, 0], ul = Math.hypot(...u0), u = u0.map(v => v / ul), v = [w[1] * u[2] - w[2] * u[1], w[2] * u[0] - w[0] * u[2], w[0] * u[1] - w[1] * u[0]], P = (o, r, t) => o.map((q, i) => q + (u[i] * Math.cos(t) + v[i] * Math.sin(t)) * r);
   for (let i = 0; i < n; i++) { const t0 = i / n * 6.2832, t1 = (i + 1) / n * 6.2832, m = (t0 + t1) / 2, N = u.map((q, j) => q * Math.cos(m) + v[j] * Math.sin(m)); this.face([P(a, r0, t0), P(a, r0, t1), P(b, r1, t1), P(b, r1, t0)], col, N); this.tri(a, P(a, r0, t0), P(a, r0, t1), col, w.map(q => -q)); this.tri(b, P(b, r1, t0), P(b, r1, t1), col, w); } return this;
 };
-function manMesh(k, f, col, step, low, role) {
-  const m = new Mesh(), us = f === 'us', eng = k === 'eng', sap = k === 'sapper', skin = '#e0ae84', boot = '#2b2521', team = lite(col, .16), jac = eng ? us ? '#7b92aa' : '#8b8270' : mix(us ? '#a3b276' : '#cfa669', col, .08), vest = eng ? us ? '#f0a02c' : '#e8702c' : us ? '#66764c' : '#8f6f43', pant = us ? '#b8ae84' : '#7a6852', b = low ? -7 : 0, V = (x, y, z) => [x, y, z + b];
-  if (!low) { for (const q of [-1, 1]) { const s = step * q; m.limb([0, q * 2.1, 12], [1.3 + s * 2.4, q * 2.3, 6.6], 2.3, 1.9, pant).limb([1.3 + s * 2.4, q * 2.3, 6.8], [s * 4.8 - .3, q * 2.4, 2], 1.9, 1.5, us ? pant : boot); m.box(s * 4.8 - 2.2, q * 2.4 - 1.5, 0, 5.2, 3, 2.7, boot); } if (!us && !eng) m.lathe(0, 0, [[7.2, 4.9], [12.4, 4]], dark(jac, .1), 12, false); }
+// وضعيات الراحة: السلاح قائم بجانب الجندي واليد اليسرى حرة. e الكوع، h اليد، back ميل الرأس للخلف، yaw التفاته
+const POSE = {
+  ease: { e: [-.2, -6.7, 13.4], h: [.9, -6.6, 10] }, lookl: { e: [-.2, -6.7, 13.4], h: [.9, -6.6, 10], yaw: -.8 }, lookr: { e: [-.2, -6.7, 13.4], h: [.9, -6.6, 10], yaw: .8 },
+  yawn: { e: [4.2, -5.8, 16], h: [4.6, -1.6, 21], back: .34, open: 1 }, stretch: { e: [-1, -7.6, 21.6], h: [-1.4, -6.6, 27.4], back: .4, open: 1 }, scratch: { e: [.6, -8, 19.6], h: [.6, -4.2, 25.6], back: -.12 },
+  kneel: { kneel: 1 }, dig1: { dig: 1, back: -.4 }, dig2: { dig: 2, back: -.15 },
+  drink: { e: [4, -6.2, 17], h: [5, -1.6, 22.6], back: .3, cup: 1 }, talk: { e: [3.6, -6.8, 14], h: [7.6, -5.4, 16.4], yaw: -.15 }, sit: { sit: 1, e: [2.4, -6, 14], h: [6, -4, 14.6] }, doze: { sit: 1, e: [2.4, -6, 14], h: [6, -4, 14.6], back: -.5 },
+};
+function manMesh(k, f, col, step, low, role, pose) {
+  const O = POSE[pose], m = new Mesh(), us = f === 'us', eng = k === 'eng', sap = k === 'sapper', skin = '#e0ae84', boot = '#2b2521', team = lite(col, .16), jac = eng ? us ? '#7b92aa' : '#8b8270' : mix(us ? '#a3b276' : '#cfa669', col, .08), vest = eng ? us ? '#f0a02c' : '#e8702c' : us ? '#66764c' : '#8f6f43', pant = us ? '#b8ae84' : '#7a6852', b = low ? -7 : O && O.sit ? -8 : O && O.kneel ? -4.6 : 0, V = (x, y, z) => [x, y, z + b];
+  if (O && O.sit) for (const q of [-1, 1]) { m.limb([0, q * 2.2, 4.2], [6.4, q * 3.2, 7.4], 2.3, 1.9, pant).limb([6.4, q * 3.2, 7.4], [10.4, q * 3, 2], 1.9, 1.5, us ? pant : boot); m.box(9.2, q * 3 - 1.5, 0, 5.2, 3, 2.7, boot); }
+  else if (O && O.kneel) { m.limb([0, 2.2, 7], [5.6, 2.6, 6.6], 2.3, 1.9, pant).limb([5.6, 2.6, 6.6], [5, 2.6, 1.6], 1.9, 1.5, pant).limb([0, -2.2, 7], [1.2, -2.6, 1.6], 2.3, 1.9, pant).limb([1.2, -2.6, 1.6], [-5.4, -2.6, 1.6], 1.8, 1.4, pant); m.box(3, 1.1, 0, 5.2, 3, 2.7, boot); m.box(-8, -4.1, 0, 3, 3, 3.6, boot); }
+  else if (!low) { for (const q of [-1, 1]) { const s = step * q; m.limb([0, q * 2.1, 12], [1.3 + s * 2.4, q * 2.3, 6.6], 2.3, 1.9, pant).limb([1.3 + s * 2.4, q * 2.3, 6.8], [s * 4.8 - .3, q * 2.4, 2], 1.9, 1.5, us ? pant : boot); m.box(s * 4.8 - 2.2, q * 2.4 - 1.5, 0, 5.2, 3, 2.7, boot); } if (!us && !eng) m.lathe(0, 0, [[7.2, 4.9], [12.4, 4]], dark(jac, .1), 12, false); }
   // الجذع والحقيبة
   m.box(-2.7, -4.3, 11.6 + b, 5.4, 8.6, 8, jac); m.box(-3.2, -3.8, 12.8 + b, 6.5, 7.6, 6.2, vest); m.box(-3.3, -4.5, 11.4 + b, 6.7, 9, 1.4, dark(vest, .45));
   if (eng) { for (const y of [-2.6, 1.6]) m.box(-3.4, y, 12.8 + b, 6.9, 1.1, 6.4, '#fff0a8', .35); m.box(-3.5, -4, 14.6 + b, 7, 8, 1, '#fff0a8', .35); } else { for (const y of [-3.2, -1, 1.2]) m.box(3.2, y, 13 + b, 1.2, 1.9, 2.4, lite(vest, .16)); m.box(-6.6, -3.1, 13 + b, 3.6, 6.2, 6.4, dark(vest, .12)); m.box(-6.9, -3.6, 18.6 + b, 3.6, 7.2, 1.9, lite(vest, .18)); }
   for (const q of [-1, 1]) m.limb(V(0, q * 4.4, 18.9), V(.4, q * 6, 16.2), 2.5, 2.2, team); // كتفان بلون الفريق
   const arm = (q, e, h) => m.limb(V(.2, q * 5.4, 17.2), e, 1.8, 1.6, jac).limb(e, h, 1.6, 1.3, jac).limb(h, [h[0] + .9, h[1], h[2] + .2], 1.4, 1.2, skin);
   const tube = (c1, c2, up) => { const T = new Mesh(); T.pipe(-10, 4.4, 22 + b, 23, 2, c1, '#20262a'); T.pipe(-10.6, 4.4, 22 + b, 3, 2.7, c2, '#20262a'); T.pipe(3, 4.4, 22 + b, 1.6, 2.4, team); up ? T.pipe(12, 4.4, 22 + b, 4.5, 1.5, '#f2f5f2', '#e8482f') : T.pipe(11, 4.4, 22 + b, 4, 2.8, c2, '#20262a'); T.box(2, 3.6, 17.4 + b, 1.6, 1.6, 3, '#2b3132'); if (up) T.tilt(.5, -2, 21 + b); m.t.push(...T.t); arm(1, V(3, 6.6, 15.6), V(3, 4.8, up ? 19.5 : 18.2)); arm(-1, V(4.4, -4.6, 15.6), V(7, 1.4, up ? 21.5 : 19.4)); };
-  if (eng) { arm(1, V(.8, 7, 13.2), V(1.6, 7.4, 10)); m.box(-2.6, 5.8, 3.6 + b, 8, 3.6, 5, '#d23b2c'); m.box(-2.8, 5.6, 7.2 + b, 8.4, 4, 1.4, '#8c241a'); m.box(.4, 7.1, 8.6 + b, 2, 1, 1.4, '#d8dedb'); arm(-1, V(3.6, -6.8, 14.6), V(6.4, -6, 18)); m.limb(V(7, -6, 14), V(7.6, -6, 24), .95, .95, '#c9d2d4'); m.box(6, -8.4, 23.6 + b, 3.2, 1.7, 4, '#dde5e6'); m.box(6, -5.3, 23.6 + b, 3.2, 1.7, 4, '#dde5e6'); m.box(6, -8, 22.6 + b, 3.2, 4, 1.8, '#dde5e6'); }
+  if (O && O.dig) { const dn = O.dig === 1, a = dn ? [9.5, -1, 1.2] : [11, -4, 12.6], z = dn ? [1.6, .6, 16.4] : [.4, 4.6, 15.4], P = t => a.map((q, i) => q + (z[i] - q) * t); m.limb(a, z, .75, .75, '#9a7038'); m.box(a[0] - .6, a[1] - 2, a[2] - (dn ? 1.4 : .6), 4, 4, dn ? 2.6 : 1.1, '#aeb9bb'); if (!dn) m.dome(a[0] + 1.4, a[1], a[2] + .5, 2.1, '#6b5233', .8); arm(1, V(3, 6, 13.4), P(.86)); arm(-1, V(4.6, -5.4, 12.8), P(.5)); }
+  else if (O && !O.kneel) { // السلاح على الأرض بجانبه
+    arm(1, V(1.6, 7.4, 13.8), V(2.4, 8, 15.4)); arm(-1, V(...O.e), V(...O.h)); const g = (...a) => m.limb(...a);
+    if (eng) { m.box(-2.4, 7.4, 0, 8, 3.6, 5, '#d23b2c'); m.box(-2.6, 7.2, 3.6, 8.4, 4, 1.4, '#8c241a'); } else if (sap) { m.box(-1, 7.2, 0, 7, 5, 6.4, '#8f7a4a'); for (const y of [8.4, 9.8, 11.2]) m.cyl(2.4, y, 6, .9, 2.4, '#d5342a', '#f0d9a8'); }
+    else if (k !== 'rifle' && !role) { const c = k === 'at' ? us ? '#5f6d50' : '#56623f' : '#6f7e85'; g([3, 9, 0], [3, 9, 24], 2, 2, c); g([3, 9, 0], [3, 9, 3], 2.7, 2.7, '#39433a'); g([3, 9, 13], [3, 9, 14.6], 2.4, 2.4, team); if (k === 'aa') m.lathe(3, 9, [[24, 1.6], [28, .3]], '#e8482f', 10); }
+    else { const w = us ? '#30363a' : '#7a4c2a'; m.box(1.4, 7.8, 0, 2.6, 1.8, 6.4, w); g([2.6, 8.7, 6], [2.6, 8.7, 13], 1.2, 1, us ? '#30363a' : '#33383a'); g([2.6, 8.7, 13], [2.6, 8.7, 21], .75, .7, '#1f2427'); m.box(3.4, 8, 7, 3.4, 1.4, 1.9, '#22282b'); }
+    if (O.cup) { const [x, y, z] = O.h; m.box(x - .4, y - 1, z + b - .8, 2.6, 2.4, 4, '#8fa3a8'); m.box(x - .8, y - .5, z + b - 1.8, 1.4, 1.4, 1.2, '#2b3132'); }
+  } else if (eng) { arm(1, V(.8, 7, 13.2), V(1.6, 7.4, 10)); m.box(-2.6, 5.8, 3.6 + b, 8, 3.6, 5, '#d23b2c'); m.box(-2.8, 5.6, 7.2 + b, 8.4, 4, 1.4, '#8c241a'); m.box(.4, 7.1, 8.6 + b, 2, 1, 1.4, '#d8dedb'); arm(-1, V(3.6, -6.8, 14.6), V(6.4, -6, 18)); m.limb(V(7, -6, 14), V(7.6, -6, 24), .95, .95, '#c9d2d4'); m.box(6, -8.4, 23.6 + b, 3.2, 1.7, 4, '#dde5e6'); m.box(6, -5.3, 23.6 + b, 3.2, 1.7, 4, '#dde5e6'); m.box(6, -8, 22.6 + b, 3.2, 4, 1.8, '#dde5e6'); }
   else if (sap) { arm(1, V(3, 6.4, 13.6), V(6.6, 3.6, 13.6)); arm(-1, V(3, -6.4, 13.6), V(6.6, -3.6, 13.6)); for (const y of [-2.7, 0, 2.7]) m.cyl(8.2, y, 10.6 + b, 1.45, 7.6, '#d5342a', '#f0d9a8'); m.box(6.4, -4.3, 13.4 + b, 3.7, 8.6, 1.7, '#2b3132'); m.limb(V(8.2, 0, 18), V(9.4, 1.4, 21), .5, .4, '#3a332c'); m.box(8.7, .7, 21 + b, 1.6, 1.6, 1.6, '#ffd65a', 1); }
   else if (k === 'at' && !role) tube(us ? '#5f6d50' : '#56623f', us ? '#39433a' : '#8a6c3c', false); else if (k === 'aa' && !role) tube('#6f7e85', '#454f54', true);
   else { arm(1, V(2.6, 6.4, 13.6), V(4.6, 2, 14.8)); arm(-1, V(5, -5, 13.8), V(9.6, .2, 15.4)); const w = us ? '#30363a' : '#7a4c2a'; m.box(1, .1, 14.6 + b, 9.5, 1.9, 2.3, us ? '#30363a' : '#33383a'); m.box(-3.4, .2, 13.8 + b, 4.6, 1.7, 2.6, w); m.box(8.5, .2, 14.9 + b, 4.4, 1.7, 1.7, w); m.pipe(12.5, 1.05, 15.9 + b, 6.5, .75, '#1f2427'); m.box(4.6, .2, 11 + b, 1.9, 1.7, 3.8, '#22282b'); if (k !== 'rifle') for (const y of [-1.7, 1.7]) { m.cyl(-7.6, y, 13 + b, 1.35, 9, '#8d9a86'); m.lathe(-7.6, y, [[22 + b, 1.35], [25 + b, .1]], '#d5442f', 10); } }
-  // الرأس
+  // الرأس قطعة مستقلة ليلتفت ويميل
+  const N = m, HD = new Mesh(); { const m = HD;
   m.limb(V(.2, 0, 19.2), V(.4, 0, 21.4), 1.7, 1.6, skin); m.lathe(.4, 0, [[20.6 + b, 1.2], [21.6 + b, 2.6], [23.4 + b, 2.95], [25 + b, 2.4]], skin, 14); m.box(2.6, -1.9, 23 + b, .8, 1.2, 1, '#2a2420'); m.box(2.6, .7, 23 + b, .8, 1.2, 1, '#2a2420');
   if (eng) { const y = us ? '#ffd23c' : '#ff8b3a'; m.lathe(.3, 0, [[24 + b, 4.7], [24.7 + b, 4.6]], dark(y, .12), 18); m.dome(0, 0, 24.5 + b, 3.9, y); m.box(-3.6, -.7, 27.4 + b, 7, 1.4, 1.4, lite(y, .35)); }
   else if (sap) { const h = us ? '#454d44' : '#46503a'; m.lathe(0, 0, [[22 + b, 3.7], [24 + b, 3.9]], h, 16, false); m.dome(0, 0, 24 + b, 3.9, h); m.box(1.6, -3, 23.6 + b, 2.6, 6, 1.9, '#ffb040', .6); m.lathe(0, 0, [[24.6 + b, 4.05], [25.8 + b, 3.8]], '#d9482f', 16, false); }
   else if (us) { const h = '#83935a'; m.lathe(.2, 0, [[23.6 + b, 4.7], [24.4 + b, 4.4]], dark(h, .18), 18); m.dome(0, 0, 24.2 + b, 4.1, h); m.lathe(0, 0, [[24.6 + b, 4.25], [25.7 + b, 4.05]], team, 18, false); m.box(1.2, -2, 27 + b, 1.8, 4, 1, '#3a4140'); }
   else { const h = '#6f5236'; m.lathe(0, 0, [[23.6 + b, 3.7], [26.8 + b, 4.1], [28 + b, 3.2]], h, 14, lite(h, .12)); m.box(2.4, -2.6, 24 + b, 2.2, 5.2, 3, lite(h, .3)); m.box(4.3, -1.1, 24.6 + b, .6, 2.2, 2, team, .4); for (const q of [-1, 1]) m.box(-1.6, q > 0 ? 2.6 : -4, 20.6 + b, 3, 1.4, 4, dark(h, .1)); }
+  if (O && O.open) m.box(2.5, -1, 20.9 + b, 1, 2, 1.7, '#5a1f1c'); }
+  if (O && O.yaw) HD.spin(O.yaw); if (O && O.back) HD.tilt(O.back, 0, 20 + b); N.t.push(...HD.t);
   return m;
 }
 let manB = 0; const MANS = { eng: 1.28, sapper: 1.28 };
-function man3(k, f, col, d, fr, low, role) { // صورة جندي جاهزة، نقطة أصلها بين القدمين
-  const st = low ? 0 : [0, 1, 0, -1][fr], ro = k === 'at' || k === 'aa' ? role ? 1 : 0 : 0, id = q => `M${k}${f}${col}${q[0]}_${q[1]}${low ? 1 : 0}${ro}`, key = id([d, st]); let s = CACHE.get(key); if (s) return s;
-  if (manB > 0) { const alt = CACHE.get(id([d, 0])) || CACHE.get(id([(d + 1) % 8, 0])) || CACHE.get(id([(d + 7) % 8, 0])); if (alt) return alt; } manB++; // لا نبني أكثر من بضع صور في الإطار الواحد
-  const m = manMesh(k, f, col, st, low, ro), z = MANS[k] || 1.14; for (const t of m.t) for (const p of ['a', 'b', 'c']) t[p] = t[p].map(v => v * z); m.spin(d * .7854); const W = 62, H = 78, o = [B3.kx, B3.kz, B3.SS]; B3.kx = .05; B3.kz = .84; B3.SS = 3; let g; try { g = bake(m, W, H, false); } finally { [B3.kx, B3.kz, B3.SS] = o; }
+function man3(k, f, col, d, fr, low, role, pose) { // صورة جندي جاهزة، نقطة أصلها بين القدمين
+  const st = low || pose ? 0 : [0, 1, 0, -1][fr], ro = k === 'at' || k === 'aa' ? role ? 1 : 0 : 0, id = (d, st, p) => `M${k}${f}${col}${d}_${st}${low ? 1 : 0}${ro}${p || ''}`, key = id(d, st, pose); let s = CACHE.get(key); if (s) return s;
+  if (manB > 0) { const alt = CACHE.get(id(d, 0)) || CACHE.get(id((d + 1) % 8, 0)) || CACHE.get(id((d + 7) % 8, 0)); if (alt) return alt; } manB++; // لا نبني أكثر من صورة في الإطار الواحد
+  const m = manMesh(k, f, col, st, low, ro, pose), z = MANS[k] || 1.14; for (const t of m.t) for (const p of ['a', 'b', 'c']) t[p] = t[p].map(v => v * z); m.spin(d * .7854); const W = 62, H = 82, o = [B3.kx, B3.kz, B3.SS]; B3.kx = .05; B3.kz = .84; B3.SS = 3; let g; try { g = bake(m, W, H, false); } finally { [B3.kx, B3.kz, B3.SS] = o; }
+  const w = g.width, D = g.getContext('2d').getImageData(0, 0, w, g.height).data; let x0 = w, x1 = 0, y0 = g.height, y1 = 0; for (let i = 3, n = 0; i < D.length; i += 4, n++) if (D[i]) { const x = n % w, y = n / w | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } x0 -= 4; y0 -= 4; x1 += 5; y1 += 5;
   // حدّ داكن رفيع يفصل الجندي عن الأرض
-  s = mkc(g.width, g.height); const c = s.getContext('2d'); for (let i = 0; i < 10; i++) { const a = i * .6283; c.drawImage(g, Math.cos(a) * 2.1, Math.sin(a) * 2.1); } c.globalCompositeOperation = 'source-in'; c.fillStyle = '#141b1d'; c.fillRect(0, 0, s.width, s.height); c.globalCompositeOperation = 'source-over'; c.drawImage(g, 0, 0); s.W = W; s.H = H; CACHE.set(key, s); return s;
+  s = mkc(x1 - x0, y1 - y0); const c = s.getContext('2d'); for (let i = 0; i < 10; i++) { const a = i * .6283; c.drawImage(g, Math.cos(a) * 2.1 - x0, Math.sin(a) * 2.1 - y0); } c.globalCompositeOperation = 'source-in'; c.fillStyle = '#141b1d'; c.fillRect(0, 0, s.width, s.height); c.globalCompositeOperation = 'source-over'; c.drawImage(g, -x0, -y0); s.W = s.width / 3; s.H = s.height / 3; s.ox = x0 / 3 - W / 2; s.oy = y0 / 3 - H / 2; CACHE.set(key, s); return s;
+}
+const putMan = (c, s, x, y, br = 1) => c.drawImage(s, x + s.ox, y + s.oy * br, s.W, s.H * br);
+// ماذا يفعل الجندي حين لا أوامر ولا خطر. مظهر فقط، لا يمس المحاكاة: كل جندي بتوقيته، ومن طال انتظاره يجلس وينعس
+function idleOf(u, i, d) {
+  if (u.mv || u.tg || u.ord || u.dig || u.para > 0 || u.cd > .05 && u.cd !== undefined && G.time - (u.lm || 0) < 3) return null; const q = G.time - Math.max(u.lm || 0, u.hitAt || 0); if (q < 5) return null;
+  const sd = (u.id * 37 + i * 101) % 997, h = n => { const v = Math.sin(n * 12.9898 + sd * 3.17) * 43758.5453; return v - Math.floor(v); }, face = [0, 4, 6][i] ?? 2;
+  if (q > 26 + h(1) * 22 && h(2) < .45) { const n = (R.time + sd) % 9; if (n > 4.5 && Math.random() < .012) R.fx.push({ k: 'zzz', x: u.rx ?? u.x, y: (u.ry ?? u.y) - 24, vy: -13, r: 1, l: 1.9, m: 1.9 }); return { p: n > 4 ? 'doze' : 'sit', d: [1, 2, 3][sd % 3] }; }
+  const T = 6.5 + h(3) * 3, n = (R.time + sd * .37) / T, s = Math.floor(n), t = (n - s) * T, a = h(s + 9), chat = q > 12 && COUNT[u.k] > 2; let p = 'ease';
+  if (a < .2) p = t < .9 ? 'yawn' : t < 1.9 ? 'stretch' : t < 2.5 ? 'yawn' : 'ease'; else if (a < .34) p = t < 2.2 ? t % 1.1 < .75 ? 'drink' : 'ease' : 'ease'; else if (a < .46) p = t < 1.6 ? t % .4 < .22 ? 'scratch' : 'ease' : 'ease'; else if (a < .72) p = t < 1.7 ? 'lookl' : t < 3.4 ? 'lookr' : 'ease'; else if (chat) p = t < 3.4 && t % .8 < .5 ? 'talk' : 'ease';
+  return { p, d: chat && a >= .46 ? face : [0, 1, 2, 3, 4].includes(d) ? d : d === 5 ? 3 : d === 7 ? 1 : 2 };
+}
+
+// ---------- المتراس: قوس من أكياس الرمل حول حفرة ضحلة ----------
+// يُرسم جزءين ليجلس الجنود بينهما: ما خلفهم وما أمامهم بالنسبة إلى الكاميرا. st مرحلة البناء من 1 إلى 4
+const BAGS = (() => { const L = [], Q = rng(23); for (const [n, z, a0] of [[9, 0, 1.92], [8, 4.7, 1.72]]) for (let i = 0; i < n; i++) L.push({ a: -a0 + 2 * a0 * (n === 9 ? i : i + .5) / (n === 9 ? n - 1 : n), z, c: Q(), w: (Q() - .5) * .16 }); return L; })();
+function wall3(dir, st, front) {
+  const key = `TR${dir}_${st}${front ? 'f' : 'b'}`; let s = CACHE.get(key); if (s) return s; const A = dir / 16 * 6.2832, m = new Mesh(), n = Math.round(BAGS.length * st / 4), P = (a, k = 0) => [Math.cos(a) * (24 - k) - 3, Math.sin(a) * (31 - k)];
+  if (!front) { m.lathe(0, 0, [[0, 27], [.9, 23], [1, 21]], '#8a6d47', 26, false); m.lathe(0, 0, [[.5, 21.5], [.6, .1]], '#5a452d', 26, false); for (const [x, y, q] of [[-14, 13, 3.4], [-17, -9, 2.8], [-9, 19, 2.4]]) m.dome(x, y, .6, q, '#7a5d3a', .7); m.box(-15, -4, .6, 7, 9, 5, '#5d6b46'); m.box(-15.2, .1, 2.6, 7.4, 1, 1.4, '#d8b24a'); }
+  BAGS.slice(0, n).forEach(({ a, z, c, w }) => { const sy = Math.sin(a + A) * 28; if (sy > 2 !== front) return; const [x, y] = P(a, z ? 1 : 0), t = a + 1.571 + w, dx = Math.cos(t) * 1.15, dy = Math.sin(t) * 1, L = 5.4, col = ['#cbb283', '#bda272', '#d6bf92', '#b39766'][c * 4 | 0], e = q => [x + dx * q, y + dy * q, z + 2.9]; m.limb(e(-L), e(-L * .72), 1.5, 2.7, dark(col, .1), 8).limb(e(-L * .72), e(L * .72), 2.8, 2.8, col, 9).limb(e(L * .72), e(L), 2.7, 1.5, dark(col, .1), 8); });
+  m.spin(A); const o = [B3.kx, B3.SS]; B3.kx = .12; B3.SS = 3; try { s = bake(m, 96, 88, !front); } finally { [B3.kx, B3.SS] = o; } CACHE.set(key, s); return s;
+}
+const dir16 = a => ((Math.round(a / 6.2832 * 16) % 16) + 16) % 16;
+
+// ---------- المعادن في الطبيعة: صخور تشقها عروق الذهب، وبلورات خام نابتة من الصخر ----------
+const ICO = (() => { const t = 1.618, V = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(p => { const l = Math.hypot(...p); return p.map(q => q / l); }); let F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]].map(f => f.map(i => V[i])); const out = [F], mid = (a, b) => { const p = a.map((q, i) => q + b[i]), l = Math.hypot(...p); return p.map(q => q / l); }; for (let k = 0; k < 3; k++) { F = F.flatMap(([a, b, c]) => { const x = mid(a, b), y = mid(b, c), z = mid(c, a); return [[a, x, z], [b, y, x], [c, z, y], [x, y, z]]; }); out.push(F); } return out; })();
+// صخرة غير منتظمة؛ vein لون العرق الذي يشقها، وw عرضه
+function rockAt(m, x, y, r, Q, col, vein, w = .13, lv = 3) {
+  const P = Array.from({ length: 6 }, () => [Q() * 6.28, Q() * 6.28, Q() * 6.28]), sx = .85 + Q() * .4, sy = .8 + Q() * .35, sz = .62 + Q() * .3, cuts = Array.from({ length: 7 }, () => { const a = Q() * 6.28, z = Q() * 1.3 - .35, l = Math.hypot(1, z); return [Math.cos(a) / l, Math.sin(a) / l, z / l, .7 + Q() * .2]; });
+  const at = p => { let k = 1 + .1 * Math.sin(p[0] * 3 + P[0][0]) * Math.sin(p[1] * 3.4 + P[0][1]) + .05 * Math.sin(p[2] * 7 + p[0] * 5 + P[0][2]); for (const c of cuts) { const d = p[0] * c[0] + p[1] * c[1] + p[2] * c[2]; if (d * k > c[3]) k = c[3] / d; } return [x + p[0] * k * r * sx, y + p[1] * k * r * sy, Math.max(-.4, p[2] * k * r * sz + r * .2)]; };
+  for (const f of ICO[lv]) { const [a, b, c] = f.map(at), g = [0, 1, 2].map(i => (f[0][i] + f[1][i] + f[2][i]) / 3), v1 = Math.abs(Math.sin(g[0] * 2.3 + g[2] * 3.1 + P[1][0] + .6 * Math.sin(g[1] * 5 + P[1][1]))), v2 = Math.abs(Math.sin(g[1] * 2.7 - g[2] * 2 + P[2][0] + .7 * Math.sin(g[0] * 4 + P[2][1]))), on = vein && (v1 < w || v2 < w * .7), sh = .5 + .5 * Math.sin(g[2] * 9 + g[0] * 2 + P[3][0]), base = sh > .72 ? lite(col, .09) : sh < .2 ? dark(col, .1) : col;
+    const u = b.map((q, i) => q - a[i]), v = c.map((q, i) => q - a[i]); let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const l = Math.hypot(...n); if (l < 1e-6) continue; n = n.map(q => q / l); if (n[0] * g[0] + n[1] * g[1] + n[2] * g[2] < 0) n = n.map(q => -q);
+    m.tri(a, b, c, on ? Q() < .25 ? lite(vein, .4) : vein : vein && (v1 < w * 1.9 || v2 < w * 1.4) ? lite(base, .2) : base, n, on ? .62 : 0); }
+}
+// بلورة: منشور سداسي مائل برأس مدبب (جواهر)، أو مثمن الأوجه (ألماس خام). كل وجه بلون أفتح أو أغمق كأن الضوء ينكسر فيه
+function crystal(m, x, y, z, h, r, tilt, dir, cols, oct) {
+  const n = oct ? 4 : 6, up = [Math.cos(dir) * Math.sin(tilt), Math.sin(dir) * Math.sin(tilt), Math.cos(tilt)], e1 = (() => { const p = [up[2], 0, -up[0]], l = Math.hypot(...p) || 1; return p.map(q => q / l); })(), e2 = [up[1] * e1[2] - up[2] * e1[1], up[2] * e1[0] - up[0] * e1[2], up[0] * e1[1] - up[1] * e1[0]], pt = (a, q, k) => [0, 1, 2].map(i => [x, y, z][i] + up[i] * k + (e1[i] * Math.cos(a) + e2[i] * Math.sin(a)) * q), tip = pt(0, 0, h), low = pt(0, 0, -h * (oct ? .8 : .2));
+  for (let i = 0; i < n; i++) { const a = i / n * 6.2832 + .4, b = (i + 1) / n * 6.2832 + .4, k = (a + b) / 2, side = [0, 1, 2].map(j => e1[j] * Math.cos(k) + e2[j] * Math.sin(k)), nt = side.map((q, j) => q * .75 + up[j] * .66), c = cols[i % cols.length], zt = oct ? 0 : h * .66;
+    if (!oct) { m.tri(pt(a, r, -h * .2), pt(b, r, -h * .2), pt(b, r, zt), c, side, .5); m.tri(pt(a, r, -h * .2), pt(b, r, zt), pt(a, r, zt), c, side, .5); } else m.tri(low, pt(b, r, 0), pt(a, r, 0), dark(c, .2), side.map((q, j) => q * .75 - up[j] * .66), .4);
+    m.tri(pt(a, r, zt), pt(b, r, zt), tip, lite(c, .35), nt, .6); }
+}
+// v شكل المربع، s ما بقي فيه من 3 إلى 0: كلما حُفر قلّت الصخور وظهرت حفرة وركام
+const LODE = { gold: { rock: '#8d7f6c', soil: '#7c6547' }, gem: { rock: '#6f6670', soil: '#66574d' }, dia: { rock: '#5d6f78', soil: '#5a6364' } };
+const GEMS = [['#e23a6c', '#b81f52', '#f2648c'], ['#28b67c', '#168a5d', '#58d69f'], ['#8b5de8', '#6a3cc4', '#ad88f5']], ICE = ['#cfeef8', '#9fd3e8', '#eefaff', '#83bcd6'];
+function lodeMesh(k, v, s) {
+  const Q = rng(v * 131 + k.length * 977 + k.charCodeAt(1) * 7), m = new Mesh(), { rock, soil } = LODE[k], n = [0, 1, 2, 3][s], S = [];
+  for (let i = 0; i < n; i++) S.push([(i ? (Q() - .5) * 26 : (Q() - .5) * 9), (i ? (Q() - .5) * 20 : (Q() - .5) * 6 - 2), i ? 4.2 + Q() * 3 : 8.5 + Q() * 3.2]);
+  for (const [x, y, r] of S) {
+    rockAt(m, x, y, r, Q, Q() < .3 ? lite(rock, .1) : rock, k === 'gold' ? '#eab52f' : null, .15, r > 6 ? 3 : 2);
+    if (k === 'gem') { const c = GEMS[(v + (r > 8 ? 0 : 1)) % 3], d0 = Q() * 6.28; for (let i = 0; i < (r > 7 ? 5 : 3); i++) { const d = d0 + i * 1.35, q = i ? .3 + Q() * .5 : 0; crystal(m, x + Math.cos(d) * r * q, y + Math.sin(d) * r * q + r * .15, r * .5, r * (i ? .75 + Q() * .4 : 1.25), r * (i ? .17 + Q() * .07 : .27), i ? .35 + Q() * .5 : .12, d, c); } }
+    if (k === 'dia') for (let i = 0; i < (r > 7 ? 4 : 2); i++) { const d = .5 + Q() * 2.2, q = i ? .55 + Q() * .3 : .1; crystal(m, x + Math.cos(d) * r * q, y + Math.sin(d) * r * q, r * (i ? .5 : .85), r * (.3 + Q() * .16), r * (.24 + Q() * .12), Q() * .5, Q() * 6.28, ICE, true); }
+  }
+  for (let i = 0; i < 5 + s * 2; i++) { const a = Q() * 6.28, d = 9 + Q() * 10, x = Math.cos(a) * d, y = Math.sin(a) * d * .8 + 2, hot = i % 3 === 0; if (k === 'gold' || !hot) rockAt(m, x, y, 1 + Q() * 1.5, Q, hot ? '#e3ab28' : i % 2 ? rock : soil, null, 0, 1); else k === 'gem' ? crystal(m, x, y, .8, 3 + Q() * 2, .9, .9, a, GEMS[(v + i) % 3]) : crystal(m, x, y, 1, 1.9, 1.5, Q(), a, ICE, true); }
+  return m;
+}
+// رسمة محسّنة إن وُجدت: n_gold_0 إلى n_gold_3 للصخور الكاملة، وn_gold_low لما بقي بعد الحفر
+function lode(k, v, s) {
+  const low = s < 2, a = s && artOf(`n_${k}_${low ? 'low' : v % 4}`), key = `LD${k}${v}${s}${a ? 'a' : ''}`; let cv = CACHE.get(key); if (cv) return cv;
+  const o = [B3.kx, B3.SS]; B3.kx = .12; B3.SS = 3; try { cv = bake(a ? lodeMesh(k, low ? 1 : v % 4, low ? 1 : 3) : lodeMesh(k, v, s), 64, 60, a ? 2 : true); } finally { [B3.kx, B3.SS] = o; }
+  if (a) { const c = cv.getContext('2d'), q = 3 / a.s; c.imageSmoothingQuality = 'high'; c.drawImage(a.img, 96 - a.x * q, 90 - a.y * q, 512 * q, 512 * q); } CACHE.set(key, cv); return cv;
 }

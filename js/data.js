@@ -75,7 +75,7 @@ const BLDS = {
 
 const FACTIONS = {
   us: {
-    name: 'الأمريكيون', short: 'أمريكي', trait: 'أسرع وأبعد مدى، ومشاتهم يتمترسون',
+    name: 'الأمريكيون', short: 'أمريكي', trait: 'أسرع وأبعد مدى، ورماتهم يتمترسون',
     speed: 1.1, range: 1.08, hp: 1, infCost: 1, vehCost: 1, tnkCost: 1, tnkSpeed: 1.1, tnkHp: 1, infHp: 1, infDmg: 1, dig: true,
     bn: { power: 'محطة توربينات' },
     colors: ['#2f7cc4', '#8a63d2', '#2fa88a', '#d8c04a'],
