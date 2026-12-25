@@ -48,14 +48,19 @@ const Snd = {
   // ---------- ليلى، مذيعة غرفة العمليات ----------
   // تتكلم بصوت عربي نسائي من المتصفح أو الجهاز. لاستخدام تسجيلات حقيقية ضع الملفات في مجلد voice واكتب أسماءها في CLIPS.
   FEM: /zariyah|salma|hoda|la[iy]la|fatima|amina|amany|amal|sana|rana|noura|iman|mouna|reem|aysha|mar[iy]am|female/i, MAN: /naayf|hamed|shakir|ma[gj]e?d|tari[kq]|hamdan|ismael|ali\b|bassel|taim|fahed|rami|omar|jamal|abdullah|moaz|laith|hedi|saleh|\bmale/i,
-  q: [], cool: {}, clip: null,
+  q: [], cool: {}, clip: null, tts: null, ttsVoice: '', // نطق المنصة: يعمل حين تُفتح اللعبة في Claude، وبعد أن يختار اللاعب صوتًا
+  shout(kind, x, y, id, su, n) { // تسجيل حقيقي لصيحة أو رد إن وُجد؛ يعيد false إن لم يوجد
+    const L = Object.keys(CLIPS).filter(k => k.startsWith(`${su ? 'su' : 'us'}_${kind}_`)); if (!L.length || !this.mode) return false; const now = performance.now(); if (now < (this.shAt || 0)) return true; let v = 1; if (x !== undefined) { const p = toWorld(R.w / 2, R.h / 2); v = clamp(1.25 - Math.hypot(p.x - x, p.y - y) * R.cam.z / Math.max(R.w, R.h) * 1.5, 0, 1); if (v < .08) return true; }
+    this.shAt = now + 900; const k = L[(n ?? Math.random() * L.length | 0) % L.length], a = new Audio('voice/' + CLIPS[k]); a.volume = v * .9; a.playbackRate = .95 + id % 5 * .025; a.play().catch(() => {}); return true;
+  },
   voices() { try { return speechSynthesis.getVoices().filter(v => /^ar/i.test(v.lang)); } catch { return []; } },
   lady() { const v = this.voices(); return v.find(x => this.FEM.test(x.name)) || null; }, // صوت نسائي أو لا كلام
   speak(text, v, pitch, rate = 1.08) { const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.pitch = pitch; u.rate = rate; u.volume = 1; speechSynthesis.speak(u); },
   announce(key, urgent) { // يعيد false إن لم يحن وقت العبارة بعد
     const L = LINES[key], now = performance.now(); if (!L || now < (this.cool[key] || 0)) return false; this.cool[key] = now + L[1] * 1000; if (this.mode < 2) return true;
     try {
-      if (CLIPS[key]) { const a = new Audio('voice/' + CLIPS[key]); if (urgent && this.clip) this.clip.pause(); this.clip = a; a.play().catch(() => {}); return true; }
+      if (CLIPS[key]) { const a = new Audio('voice/' + CLIPS[key]); a.volume = 1; if (urgent && this.clip) this.clip.pause(); this.clip = a; a.play().catch(() => {}); return true; }
+      if (this.tts && this.ttsVoice) { if (!urgent && now < (this.ttsAt || 0)) return true; this.ttsAt = now + 2600; this.tts.speak(L[0], { voice: this.ttsVoice, rate: 1.1 }).catch(e => { if (e && e.code === 'rate_limited') this.ttsAt = performance.now() + 15000; if (e && e.code === 'not_granted') this.tts = null; }); return true; }
       const v = this.lady(), S = window.speechSynthesis; if (!v) return true; if (urgent) S.cancel(); else if (S.pending) return true; // لا تتراكم العبارات
       this.speak(L[0], v, 1.12);
     } catch {} return true;
@@ -66,10 +71,13 @@ const CLIPS = {}; // يملؤها voice/clips.js الذي تكتبه أداة to
 const LINES = {
   built: ['انتهى البناء', 1.5], made: ['الوحدة جاهزة', 3], base: ['المباني تتعرض للهجوم', 12], miner: ['مركبة التعدين تتعرض للهجوم', 12], army: ['قواتنا تحت النار', 40], low: ['الطاقة منخفضة', 8], power: ['عادت الطاقة', 5], poor: ['الموارد لا تكفي', 4],
   brdown: ['دُمّر الجسر', 3], brup: ['أُصلح الجسر', 3], fob: ['القاعدة المتقدمة جاهزة', 3], hqlost: ['سقط المقر الأول، القاعدة المتقدمة تقود الآن', 5],
+  oil: ['محطة النفط تعمل لصالحنا', 3], oillost: ['خسرنا محطة نفط', 5], taking: ['مهندس معادٍ يستولي على مبنى', 8], taken: ['استولينا على المبنى', 3], stolen: ['استولى العدو على مبنى', 5],
   drop: ['المظليون جاهزون للإنزال', 5], dropgo: ['طائرة الإنزال في الطريق', 3], ship: ['منطاد معادٍ يقترب', 30], raid: ['مظليون معادون', 20],
   tech: ['أسلحة جديدة متاحة', 3], point: ['احتللنا نقطة إمداد', 6], lost: ['خسرنا نقطة إمداد', 6], out: ['سقط مقر الخصم', 2], elite: ['لدينا وحدة نخبة', 8], win: ['انتهت المعركة، انتصرنا', 1], lose: ['سقط مقر القيادة', 1], hello: ['أنا ليلى، غرفة العمليات جاهزة', 0],
 };
 try { speechSynthesis.getVoices(); } catch {} // يبدأ تحميل قائمة الأصوات
+// ردود الجنود على الأوامر
+const ACK = { ack: ['حاضر سيدي!', 'نحن في الطريق!', 'مفهوم، نتقدم!', 'أوامرك!'], atk: ['إلى الهجوم!', 'الهدف أمامنا!', 'أطلقوا النار!', 'لن ينجوا منا!'] };
 // ما يصيح به الجنود تحت الضغط
 const CRY = {
   fire: ['إطلاق نار كثيف!', 'احتموا!', 'نحتاج إسنادًا!', 'اخفضوا رؤوسكم!'], many: ['إنهم كثيرون!', 'العدو يطوّقنا!', 'أرسلوا الدعم فورًا!'], low: ['لن نصمد طويلًا!', 'أخرجونا من هنا!', 'لدينا إصابات!'],

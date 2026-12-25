@@ -69,6 +69,7 @@ const BLDS = {
   lab: { w: 2, h: 2, use: 40, cost: 1200, time: 20, hp: 800, sight: 6, tech: 'radar' },
   expand: { w: 3, h: 2, use: 20, cost: 900, time: 16, hp: 1000, sight: 6, tech: 'factory' },
   fob: { w: 3, h: 3, sup: 30, cost: 2000, time: 6, hp: 2600, sight: 9, hidden: 1 },
+  oil: { w: 2, h: 2, cost: 900, time: 1, hp: 1200, sight: 7, hidden: 1, neutral: 1 }, // محايدة حتى يشغّلها مهندس
   house: { w: 2, h: 2, cost: 0, time: 1, hp: 1000, sight: 8, neutral: 1 },
 };
 
@@ -90,11 +91,11 @@ const FACTIONS = {
 };
 
 const POWER = { build: .4, make: .5, tower: .5 }; // السرعة عند عجز الطاقة
-const BNAMES = { power: 'محطة طاقة', hq: 'مقر القيادة', depot: 'مستودع إمداد', barracks: 'ثكنة', smelter: 'مصهر معادن', house: 'بيت', factory: 'مصنع مركبات', tower: 'برج دفاع', sam: 'بطارية دفاع جوي', airfield: 'قاعدة جوية', expand: 'ورشة توسّع', fob: 'قاعدة متقدمة', radar: 'محطة رادار', lab: 'مركز أبحاث', helipad: 'مهبط مروحيات' };
+const BNAMES = { power: 'محطة طاقة', hq: 'مقر القيادة', depot: 'مستودع إمداد', barracks: 'ثكنة', smelter: 'مصهر معادن', house: 'بيت', oil: 'محطة نفط', factory: 'مصنع مركبات', tower: 'برج دفاع', sam: 'بطارية دفاع جوي', airfield: 'قاعدة جوية', expand: 'ورشة توسّع', fob: 'قاعدة متقدمة', radar: 'محطة رادار', lab: 'مركز أبحاث', helipad: 'مهبط مروحيات' };
 
 const bname = (k, fac) => (fac && FACTIONS[fac].bn[k]) || BNAMES[k];
 const DESC = {
-  eng: 'يدخل المبنى المتضرر فيُصلحه في الحال، ويُصلح الجسور، ومن العربة الخفيفة يُصلح المركبات', sapper: 'يفجّر الجسور من مربع الضفة، ومعه رشاش قصير', mcu: 'انشرها على أرض منبسطة لتصير قاعدة متقدمة تبني حولها', hauler: 'بلا سلاح، تحمل 6 فرق، أو عربة خفيفة و3 فرق',
+  eng: 'يُصلح مبنى أو جسرًا، أو يشغّل محطة نفط، أو يستولي على مبنى ضعيف، ويُستهلك فيها. ومن العربة الخفيفة يُصلح المركبات بلا حد', oil: 'تدرّ الموارد لمن يشغّلها بمهندس، ويمكن بناء ثكنة ومضادات حولها', sapper: 'يفجّر الجسور من مربع الضفة، ومعه رشاش قصير', mcu: 'انشرها على أرض منبسطة لتصير قاعدة متقدمة تبني حولها', hauler: 'بلا سلاح، تحمل 6 فرق، أو عربة خفيفة و3 فرق',
   expand: 'تنتج مركبة قيادة تؤسس قاعدة جديدة', fob: 'مقر إضافي: تبني حوله، ولا تُهزم ما دام قائمًا', caru: 'رشاش يطلق على الطيران تلقائيًا، ومقعد لفرقة أو مهندس', cars: 'رشاش ضد المشاة، ومقعد لفرقة أو مهندس',
   airship: 'بطيء وشديد التحمّل، يلقي قنابل تقليدية ثقيلة تحته', cargo: 'تنزل المظليين ثم تغادر',
   power: 'تغذي المباني، ومن دونها تتوقف المضادات ويبطؤ البناء',
@@ -119,7 +120,10 @@ const RANK = { need: [1.5, 4, 8], dmg: [1, 1.25, 1.55, 2], hp: [1, 1.15, 1.3, 1.
 // الإنزال المظلي: للأمريكيين، يتطلب رادارًا وقاعدة جوية. كل رادار أو قاعدة إضافية يقصّر الانتظار
 const DROP = { base: 240, radar: 35, field: 45, min: 90, team: ['rifle', 'rifle', 'at', 'rifle', 'aa', 'rifle'], fall: 3.2 };
 const BRIDGE = { plant: 3, fuse: 4, mend: 6, dmg: 900 }; // ثواني الزرع والفتيل والإصلاح
-const INCOME = { fob: 4, hq: 8, depot: 4, point: 4 };
+// الاستيلاء: ثواني التشغيل والاستيلاء، وحد القوة. حول محطة النفط تُبنى هذه المباني فقط
+const TAKE = { oil: 4, time: 12, under: .5, near: ['barracks', 'tower', 'sam'] };
+const HNAME = ['بيت', 'عمارة سكنية', 'متجر', 'حظيرة', 'طاحونة'];
+const INCOME = { oil: 6, fob: 4, hq: 8, depot: 4, point: 4 };
 const CAP = { base: 20, depot: 10, max: 60 };
 // الخصم يلعب بقواعد اللاعب نفسها: موارد البداية والأسعار والدخل وزمن الإنتاج. الصعوبة في السلوك فقط:
 // think سرعة القرار، first أول هجوم، gap الفاصل بين الهجمات، stay مدة بقاء الموجة،
@@ -130,4 +134,4 @@ const LEVELS = {
   hard: { name: 'صعب', think: .8, first: 160, gap: 65, stay: 200, wave: 9, max: 28, army: 60, reach: 9, ships: 2 },
 };
 
-if (typeof module !== 'undefined') Object.assign(globalThis, { TILE, T, PASS, DMG, UNITS, BLDS, FACTIONS, BNAMES, DESC, INCOME, CAP, LEVELS, ORE, SIZES, RANK, POWER, bname, DROP, BRIDGE });
+if (typeof module !== 'undefined') Object.assign(globalThis, { TILE, T, PASS, DMG, UNITS, BLDS, FACTIONS, BNAMES, DESC, INCOME, CAP, LEVELS, ORE, SIZES, RANK, POWER, bname, DROP, BRIDGE, TAKE, HNAME });

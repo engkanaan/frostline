@@ -27,7 +27,8 @@ section{max-width:1240px;margin:auto;padding:24px max(16px,4vw)}
 h2{font-size:17px;font-weight:700;margin-bottom:8px}
 #setup{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:20px}
 .wide,.go{grid-column:1/-1}
-#maps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#maps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+#reroll{margin-top:12px;font-weight:600}
 #maps button{padding:0;overflow:hidden;text-align:start;border:3px solid transparent;background:#243138}
 #maps button[aria-checked=true]{border-color:#fff}
 #maps canvas{display:block;width:100%;aspect-ratio:1.25;object-fit:cover}
@@ -41,6 +42,7 @@ h2{font-size:17px;font-weight:700;margin-bottom:8px}
 .voice{display:flex;align-items:center;gap:14px;background:#243138;border-radius:8px;padding:10px 14px}
 .voice svg{width:56px;height:56px;border-radius:8px;flex:none}
 .voice div{flex:1}
+.voice .seg{flex:0 1 330px;background:#1a2429}
 .voice span{display:block;font-size:14px;color:var(--mut)}
 .key{font-size:14px;color:var(--mut);display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:-8px}
 .key i{width:13px;height:13px;border-radius:3px;margin-inline-start:12px}.key i:first-child{margin:0}

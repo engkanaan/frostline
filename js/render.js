@@ -6,35 +6,7 @@ const mix = (a, b, t) => { const x = hex(a), y = hex(b); return '#' + x.map((v, 
 const lite = (c, t) => mix(c, '#ffffff', t), dark = (c, t) => mix(c, '#0c1418', t);
 
 // ---------- التضاريس ----------
-function paintGround(map, px) { // px = بكسل لكل مربع
-  const { n, t, def } = map, P = def.pal, S = n * px, cv = mkc(S, S), c = cv.getContext('2d'), Q = rng(n * 31 + 7), k = px / 32;
-  const lo = mkc(n, n), l = lo.getContext('2d'); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { l.fillStyle = P.g[Q() < .5 ? 0 : Q() < .5 ? 1 : 2]; l.fillRect(x, y, 1, 1); }
-  c.fillStyle = P.g[0]; c.fillRect(0, 0, S, S); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.globalAlpha = .55; c.drawImage(lo, 0, 0, S, S); c.globalAlpha = .5; c.drawImage(lo, 0, 0, n / 4, n / 4, 0, 0, S, S); c.globalAlpha = 1;
-  const at = (x, y) => x < 0 || y < 0 || x >= n || y >= n ? -1 : t[y * n + x];
-  const each = (f, g) => { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (f(t[y * n + x], x, y)) g(x, y); };
-  const blob = (test, r, col, dx = 0, dy = 0) => { // اتحاد دوائر يعطي حوافًا عضوية
-    c.fillStyle = col; c.beginPath(); each(test, (x, y) => { const X = (x + .5) * px + dx * k, Y = (y + .5) * px + dy * k, j = r + ((x * 7 + y * 13) % 5) * .02; c.moveTo(X + j * px, Y); c.arc(X, Y, j * px, 0, 6.29); if (test(at(x + 1, y), x + 1, y)) c.rect(X, Y - r * px, px, 2 * r * px); if (test(at(x, y + 1), x, y + 1)) c.rect(X - r * px, Y, 2 * r * px, px); if (test(at(x + 1, y), x + 1, y) && test(at(x, y + 1), x, y + 1) && test(at(x + 1, y + 1), x + 1, y + 1)) c.rect(X, Y, px, px); }); c.fill();
-  };
-  if (px > 12) for (let i = 0; i < n * n * 1.6; i++) { c.fillStyle = Q() < .5 ? lite(P.g[1], .25) : dark(P.g[2], .2); c.globalAlpha = .35; const x = Q() * S, y = Q() * S; c.fillRect(x, y, (1 + Q() * 3) * k, (1 + Q() * 2) * k); } c.globalAlpha = 1;
-  const wet = v => v === T.WATER || v === T.BRIDGE;
-  blob(v => v === T.ROAD, .82, dark(P.road, .12)); blob(v => v === T.ROAD, .72, P.road);
-  blob(wet, .98, P.shore); blob(wet, .76, P.water); blob((v, x, y) => wet(v) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => { const q = at(x + a, y + b); return q === -1 || wet(q); }), .55, P.deep);
-  if (px > 12) { c.strokeStyle = lite(P.water, .45); c.lineWidth = 1.5 * k; c.globalAlpha = .5; each(v => v === T.WATER, (x, y) => { if (Q() < .22) { const X = x * px + Q() * 12 * k, Y = (y + Q()) * px; c.beginPath(); c.moveTo(X, Y); c.quadraticCurveTo(X + 6 * k, Y - 3 * k, X + 13 * k, Y); c.stroke(); } }); c.globalAlpha = 1; }
-  // جسور
-  each(v => v === T.BRIDGE, (x, y) => { const h = [T.ROAD, T.BRIDGE].includes(at(x - 1, y)) && [T.ROAD, T.BRIDGE].includes(at(x + 1, y)); c.fillStyle = '#6d5a43'; c.fillRect(x * px - k, y * px - k, px + 2 * k, px + 2 * k); c.fillStyle = '#a58a66'; for (let i = 0; i < 4; i++) h ? c.fillRect((x + i / 4) * px + k, y * px, px / 4 - 2 * k, px) : c.fillRect(x * px, (y + i / 4) * px + k, px, px / 4 - 2 * k); });
-  // صخور بارتفاع ظاهر
-  const rk = v => v === T.ROCK; blob(rk, .74, 'rgba(20,24,28,.28)', 9, 11); blob(rk, .74, dark(P.rock, .3), 0, 3); blob(rk, .72, P.rock, 0, -2); blob(rk, .56, P.rockTop, -1, -9); blob((v, x, y) => rk(v) && rk(at(x, y - 1)) && rk(at(x - 1, y)), .34, lite(P.rockTop, .22), -4, -12);
-  // أبنية المدينة
-  each((v, x, y) => v === T.BLOCK && at(x - 1, y) !== T.BLOCK && at(x, y - 1) !== T.BLOCK, (x, y) => {
-    let w = 1, h = 1; while (at(x + w, y) === T.BLOCK) w++; while (at(x, y + h) === T.BLOCK) h++;
-    const X = x * px + 2 * k, Y = y * px + 2 * k, A = w * px - 4 * k, B = h * px - 4 * k, col = ['#8a6b58', '#9b9482', '#71808a', '#7f7466'][(x * 3 + y) % 4], up = 16 * k;
-    c.fillStyle = 'rgba(20,24,28,.3)'; c.fillRect(X + 10 * k, Y + 8 * k, A, B); c.fillStyle = dark(col, .45); c.fillRect(X, Y, A, B); c.fillStyle = '#e4cf8f'; for (let i = 0; i < A / (11 * k) - 1; i++) if (Q() < .55) c.fillRect(X + (5 + i * 11) * k, Y + B - 11 * k, 5 * k, 6 * k);
-    c.fillStyle = col; c.fillRect(X, Y - up, A, B); c.fillStyle = lite(col, .18); c.fillRect(X, Y - up, A, 3 * k); c.fillRect(X, Y - up, 3 * k, B); c.fillStyle = dark(col, .2); for (let i = 0; i < w * h / 2; i++) c.fillRect(X + (8 + Q() * (A / k - 24)) * k, Y - up + (8 + Q() * (B / k - 24)) * k, 9 * k, 7 * k);
-  });
-  // أشجار
-  each(v => v === T.TREE, (x, y) => { for (let i = 0; i < 2; i++) { const X = (x + .25 + i * .45 + Q() * .15) * px, Y = (y + .35 + Q() * .5) * px, r = (9 + Q() * 5) * k; c.fillStyle = 'rgba(16,24,22,.3)'; c.beginPath(); c.ellipse(X + 6 * k, Y + 6 * k, r, r * .7, 0, 0, 6.29); c.fill(); for (let j = 0; j < 3; j++) { const q = r * (1 - j * .28), Z = Y - j * 7 * k; c.fillStyle = j === 2 ? P.tree[1] : mix(P.tree[0], P.tree[1], j * .25); c.beginPath(); c.moveTo(X - q, Z + 2 * k); c.quadraticCurveTo(X, Z + 7 * k, X + q, Z + 2 * k); c.lineTo(X, Z - 13 * k); c.fill(); } if (def.snow) { c.fillStyle = '#f4f8f8'; c.beginPath(); c.moveTo(X - r * .35, Y - 17 * k); c.lineTo(X, Y - 27 * k); c.lineTo(X + r * .35, Y - 17 * k); c.fill(); } } });
-  return cv;
-}
+// انظر terrain.js
 
 // ---------- صور الوحدات (مخزّنة) ----------
 const CACHE = new Map(), SS = 3;
@@ -151,8 +123,10 @@ function drawUnit(c, u, x, y, fac, col) {
 const star = (c, x, y, r, f) => { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -1.571 + i * .6283, q = i % 2 ? r * .42 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); c.fillStyle = f; c.fill(); };
 function box(c, x, y, w, h, up, col) { c.fillStyle = dark(col, .42); c.fillRect(x, y + h - up, w, up); c.fillStyle = col; c.fillRect(x, y - up, w, h); c.fillStyle = lite(col, .25); c.fillRect(x, y - up, w, 2.5); c.fillRect(x, y - up, 2.5, h); c.fillStyle = dark(col, .14); c.fillRect(x + w - 2.5, y - up + 2.5, 2.5, h - 2.5); }
 const NEU = { fac: 'us', col: '#c9cfc6' };
+const houseTop = b => b.y - (b.st === 1 ? b.w > 2 ? 52 : 40 : b.st === 2 ? 26 : b.st === 3 ? 30 : b.st === 4 ? 46 : b.w > 2 ? 38 : 27);
 function drawHouse(c, b, col) {
-  const on = b.in && b.in.length, top = b.y - (b.w > 2 ? 38 : 27); put(c, house3(b.w, b.h, b.id % 4, W && W.map.def.snow, !!on), b.x, b.y);
+  const on = b.in && b.in.length, top = houseTop(b); put(c, house3(b.w, b.h, b.id % 4, W && W.map.def.snow, !!on, b.st || 0), b.x, b.y);
+  if (b.st === 4) { c.save(); c.translate(b.x - 10.5, b.y - 17); c.rotate(R.time * .7 + b.id); for (let i = 0; i < 4; i++) { c.rotate(1.571); c.fillStyle = '#5b4630'; c.fillRect(-1, 0, 2, 30); c.fillStyle = '#f1ead6'; c.fillRect(1, 7, 7, 22); c.strokeStyle = '#a89a7c'; c.lineWidth = .7; c.beginPath(); for (let q = 11; q < 29; q += 5) { c.moveTo(1, q); c.lineTo(8, q); } c.stroke(); } circ(c, 0, 0, 2.6, '#4d4033'); c.restore(); }
   if (on) { c.fillStyle = '#e8ebe6'; c.fillRect(b.x - 12, top - 26, 2, 27); poly(c, [[b.x - 10, top - 26], [b.x + 7, top - 21], [b.x - 10, top - 15]], col); }
 }
 function oreSprite(k, v, s) { return sprite(`O${k}${v}${s}`, 40, 40, c => { const Q = rng(v * 97 + s * 7 + k.length * 31), n = 2 + s * 2, col = ORE[k].col; c.beginPath(); for (let i = 0; i < 9; i++) { const a = i * .698, r = 11 + Q() * 5; c.lineTo(Math.cos(a) * r, Math.sin(a) * r * .75 + 3); } c.closePath(); c.fillStyle = k === 'gold' ? '#5a4a3a' : k === 'gem' ? '#4a3d48' : '#4b5a63'; c.fill();
@@ -163,6 +137,7 @@ function drawBld(c, b, fac, col) {
   const s = bld3(b.k, fac, col), off = b.o === 0 && G && G.players[0].low;
   if (b.done < 1) { const H = b.h * TILE, W2 = b.w * TILE, q = s.width / s.W; rr(c, b.x - W2 / 2 + 1, b.y - H / 2 + 1, W2 - 2, H - 2, 4, '#8d7c5f'); const cut = s.H * (1 - b.done * .92); c.drawImage(s, 0, cut * q, s.width, (s.H - cut) * q, b.x - s.W / 2, b.y - s.H / 2 + cut, s.W, s.H - cut); c.strokeStyle = '#e2bf4a'; c.lineWidth = 1.5; c.beginPath(); for (let i = 0; i <= b.w * 2; i++) { const x = b.x - W2 / 2 + i * TILE / 2; c.moveTo(x, b.y - H / 2); c.lineTo(x, b.y + H / 2); } for (let i = 0; i <= b.h; i++) { const y = b.y - H / 2 + i * TILE; c.moveTo(b.x - W2 / 2, y); c.lineTo(b.x + W2 / 2, y); } c.globalAlpha = .7 * (1 - b.done); c.stroke(); c.globalAlpha = 1; return; }
   rr(c, b.x - b.w * 16 - 2, b.y - b.h * 16 - 2, b.w * TILE + 4, b.h * TILE + 4, 6, col); put(c, s, b.x, b.y);
+  if (b.k === 'oil') put(c, pump3(b.o < 0 ? '#aeb4ae' : col, b.o < 0 ? 4 : Math.floor(R.time * 9 + b.id * 3) % 20), b.x, b.y);
   if (PART[b.k]) put(c, part3(b.k, fac, col, b.k === 'radar' ? off ? .6 : R.time * .9 : b.t), b.x, b.y);
   if (R.fx && b.id && !off) { const q = Math.random(); if (b.k === 'smelter' && q < .07) puff(b.x - 50, b.y - 62, 5, 1.6); if (b.k === 'power' && q < .09) fac === 'su' ? q < .06 ? puff(b.x - 22 + q * 60, b.y - 44, 8, 1.9) : puff(b.x + 11, b.y - 20, 4, 1.4) : q < .04 && puff(b.x + 14, b.y - (q < .02 ? 24 : 6), 3, .8); }
   smokeUp(b);
@@ -172,7 +147,7 @@ function smokeUp(b) {
 }
 function icon(k, fac, col, w = 72, h = 48) { // صورة زر الإنتاج
   const cv = mkc(w * 2, h * 2), c = cv.getContext('2d'); c.scale(2, 2); c.translate(w / 2, h / 2);
-  if (BLDS[k]) { const d = BLDS[k], d1 = d.w === 1, s = bld3(k, fac, col), z = d1 ? 1.15 : Math.min(w / (d.w * TILE + 8), h / (d.h * TILE + 22)); c.imageSmoothingQuality = 'high'; c.scale(z, z); const y = d1 ? 5 : k === 'hq' ? 12 : 11; put(c, s, d1 ? 2 : 3, y); if (PART[k]) put(c, part3(k, fac, col, k === 'radar' ? .5 : -.5), d1 ? 2 : 3, y); } else { const inf = UNITS[k].cat === 'inf'; const z = FLY[k] ? .56 : inf ? 1.4 : UNITS[k].plane ? .95 : 1.25; c.scale(z, z); drawUnit(c, { k, id: 1, a: inf ? 0 : -.35, t: -.35, hp: 1, max: 1, mv: 0, cd: 0, load: 100, val: 100 }, -2, inf ? 2 : FLY[k] ? 58 : UNITS[k].plane ? 24 : k === 'hauler' ? 24 : UNITS[k].cat === 'air' ? 12 : 0, fac, col); }
+  if (BLDS[k]) { const d = BLDS[k], d1 = d.w === 1, s = bld3(k, fac, col), z = d1 ? 1.15 : Math.min(w / (d.w * TILE + 8), h / (d.h * TILE + 22)); c.imageSmoothingQuality = 'high'; c.scale(z, z); const y = d1 ? 5 : k === 'hq' ? 12 : 11; put(c, s, d1 ? 2 : 3, y); if (k === 'oil') put(c, pump3(col, 3), 3, y); if (PART[k]) put(c, part3(k, fac, col, k === 'radar' ? .5 : -.5), d1 ? 2 : 3, y); } else { const inf = UNITS[k].cat === 'inf'; const z = FLY[k] ? .56 : inf ? 1.4 : UNITS[k].plane ? .95 : 1.25; c.scale(z, z); drawUnit(c, { k, id: 1, a: inf ? 0 : -.35, t: -.35, hp: 1, max: 1, mv: 0, cd: 0, load: 100, val: 100 }, -2, inf ? 2 : FLY[k] ? 58 : UNITS[k].plane ? 24 : k === 'hauler' ? 24 : UNITS[k].cat === 'air' ? 12 : 0, fac, col); }
   return cv;
 }
 
@@ -185,6 +160,7 @@ function addFx(e) {
   if (e.t === 'hit') { if (['bullet', 'tower', 'flak', 'aagun'].includes(e.w)) R.fx.push({ k: 'spark', x: e.x + (Math.random() - .5) * 8, y: e.y + (Math.random() - .5) * 8, r: 3, l: .12, m: .12 }); else burst(e.x, e.y, e.big); if (e.big) scorch(e.x, e.y, 26); }
   if (e.t === 'die') { if (e.b) { for (let i = 0; i < e.w * e.h * 2; i++) burst(e.x + (Math.random() - .5) * e.w * 30, e.y + (Math.random() - .5) * e.h * 30, 1); scorch(e.x, e.y, e.w * 26); R.shake = e.quiet ? 0 : .35; } else if (UNITS[e.k].cat !== 'inf') { burst(e.x, e.y, 1); scorch(e.x, e.y, 28); } else R.fx.push({ k: 'smoke', x: e.x, y: e.y, r: 6, l: .5, m: .5 }); }
   if (e.t === 'bridge') { syncBridges(); if (e.down) { for (let i = 0; i < 9; i++) burst(e.x + (Math.random() - .5) * 90, e.y + (Math.random() - .5) * 90, 1); R.shake = .4; } }
+  if (e.t === 'taken' && e.o >= 0) for (let i = 0; i < 9; i++) R.fx.push({ k: 'star', x: e.x + (Math.random() - .5) * 60, y: e.y - 10, vy: -34, r: 6, l: 1.2, m: 1.2 });
   if (e.t === 'mended' || e.t === 'deploy') for (let i = 0; i < 12; i++) R.fx.push({ k: e.t === 'mended' ? 'plus' : 'smoke', x: e.x + (Math.random() - .5) * 90, y: e.y + (Math.random() - .5) * 60, vy: -22, r: 8, l: .6 + Math.random() * .7, m: 1.3 });
   if (e.t === 'smoke') for (let i = 0; i < 14; i++) R.fx.push({ k: 'smoke', x: e.x + (Math.random() - .5) * 44, y: e.y + (Math.random() - .5) * 34, r: 12, l: 2 + Math.random() * 2, m: 3 });
   if (e.t === 'plate') burst(e.x, e.y, 0);
@@ -235,7 +211,8 @@ function frame(dt, al, ui) {
   for (const e of [...ds, ...air]) { const s = sel.has(e.id), full = e.hp >= e.max; if (isB(e)) { if (s || !full || e.done < 1) bar(c, e.x, e.y - e.h * TILE / 2 - (e.k === 'tower' ? 12 : 24), e.w * 24, 4, e.hp / e.max, foe(0, e.o)); if (e.o === 0 && (e.rep || damaged(e))) drawFix(c, e, ui.fix === e.id); } else { const y = e.ry - (FLY[e.k] ? liftOf(e) + 44 : UNITS[e.k].cat === 'air' ? 36 : 24); if (s || !full) bar(c, e.rx, y, 26, 3, e.hp / e.max, foe(0, e.o)); stars(c, e.rx, y - 7, e.rank); }
     if (isB(e) && e.k !== 'house') stars(c, e.x, e.y - e.h * TILE / 2 - 20, e.rank);
     if (isB(e) && e.o === 0 && e.done >= 1 && G.players[0].low && BLDS[e.k].use && Math.sin(R.time * 5) > -.3) bolt(c, e.x - e.w * 16 + 4, e.y - e.h * 16 - 6);
-    if (e.k === 'house' && e.o >= 0) { const y = e.y - e.h * 16 - 48; c.font = '700 13px "IBM Plex Sans Arabic",sans-serif'; c.textAlign = 'center'; rr(c, e.x - 19, y - 12, 38, 17, 4, '#10181ccc'); c.fillStyle = '#fff'; c.fillText(e.in.length + '/' + e.room, e.x, y + 1); stars(c, e.x, y - 18, Math.max(...e.in.map(m => m.rank || 0))); } }
+    if (e.k === 'house' && e.o >= 0) { const y = houseTop(e) - 40; c.font = '700 13px "IBM Plex Sans Arabic",sans-serif'; c.textAlign = 'center'; rr(c, e.x - 19, y - 12, 38, 17, 4, '#10181ccc'); c.fillStyle = '#fff'; c.fillText(e.in.length + '/' + e.room, e.x, y + 1); stars(c, e.x, y - 18, Math.max(...e.in.map(m => m.rank || 0))); } }
+  badges(c, ui);
   // إطار الهدف تحت المؤشر
   const hv = ui.hover && get(ui.hover); if (hv) { const en = foe(0, hv.o), hb = isB(hv), x = hb ? hv.x : hv.rx ?? hv.x, y = (hb ? hv.y : hv.ry ?? hv.y) - (hb ? 0 : liftOf(hv)), a = hb ? hv.w * 16 + 5 : UNITS[hv.k].r + 7, b = hb ? hv.h * 16 + 5 : a, q = 9; c.strokeStyle = en ? '#ff3b2a' : '#f7faf6'; c.lineWidth = en ? 3 : 1.6; c.beginPath(); for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.moveTo(x + i * a, y + j * (b - q)); c.lineTo(x + i * a, y + j * b); c.lineTo(x + i * (a - q), y + j * b); } c.stroke(); }
   // معاينة البناء
@@ -266,6 +243,20 @@ function rallyLine(c, b, r, al) {
 }
 function speak(c, dt) { // فقاعات صياح الجنود
   R.says = (R.says || []).filter(s => { s.l -= dt; if (s.l <= 0) return false; const u = get(s.id); if (u) { s.x = isB(u) ? u.x : u.rx ?? u.x; s.y = isB(u) ? u.y - 60 : (u.ry ?? u.y); } const k = 1 / Math.max(.8, R.cam.z * .8), y = s.y - 34 - 14 * k; c.save(); c.translate(s.x, y); c.scale(k, k); c.globalAlpha = Math.min(1, s.l * 3); c.font = '700 14px "IBM Plex Sans Arabic",sans-serif'; c.textAlign = 'center'; c.direction = 'rtl'; const w = c.measureText(s.s).width + 18; rr(c, -w / 2, -14, w, 24, 7, '#fffdf4'); poly(c, [[-5, 9], [6, 9], [0, 17]], '#fffdf4'); c.fillStyle = '#8e1f14'; c.fillText(s.s, 0, 3); c.restore(); return true; });
+}
+// ---------- شعارات الدخول والخروج والتشغيل ----------
+function badgeList(ui) { // كل شعار: الموضع، والنوع، والهدف
+  const L = [], us = ui.sel.map(get).filter(e => e && !isB(e)), eng = us.some(u => u.k === 'eng'), r = 14 / clamp(R.cam.z, .7, 1.15);
+  const add = (e, k, dx) => { const top = isB(e) ? e.k === 'house' ? houseTop(e) - (e.in.length ? 74 : 20) : e.y - e.h * 16 - 34 : (e.ry ?? e.y) - liftOf(e) - 34; L.push({ id: e.id, k, x: (isB(e) ? e.x : e.rx ?? e.x) + dx * r * 1.25, y: top, r }); };
+  for (const u of G.units) if (u.o === 0 && u.in && u.hp > 0) { const inn = us.some(q => q !== u && fits(q.k, u)), out = u.in.length > 0; if (inn) add(u, 'in', out ? 1 : 0); if (out) add(u, 'out', inn ? -1 : 0); }
+  for (const b of G.blds) { if (b.o !== 0 && !b.seen) continue; if (b.in) { if (b.o > 0) continue; const inn = us.some(q => fits(q.k, b)), out = b.o === 0 && b.in.length > 0; if (inn) add(b, 'in', out ? 1 : 0); if (out) add(b, 'out', inn ? -1 : 0); } else if (eng && b.o !== 0 && canTake(0, b)) add(b, 'take', 0); }
+  return L;
+}
+function badges(c, ui) {
+  const vw = R.w / R.cam.z, vh = R.h / R.cam.z; ui.bl = badgeList(ui); for (const b of ui.bl) { if (b.x < R.cam.x - 40 || b.y < R.cam.y - 40 || b.x > R.cam.x + vw + 40 || b.y > R.cam.y + vh + 40) continue; const hot = ui.badge === b.id + b.k, col = b.k === 'in' ? '#7fe08a' : b.k === 'out' ? '#ffb457' : '#ffd65a', s = b.r / 14 * (hot ? 1.18 : 1), bob = b.k === 'out' ? 0 : Math.sin(R.time * 4 + b.id) * 1.6;
+    c.save(); c.translate(b.x, b.y + bob); c.scale(s, s); circ(c, 1.5, 2, 14, 'rgba(12,18,20,.35)'); circ(c, 0, 0, 14, '#1c282e'); c.strokeStyle = col; c.lineWidth = hot ? 3 : 2; c.beginPath(); c.arc(0, 0, 13, 0, 6.29); c.stroke(); c.lineCap = c.lineJoin = 'round'; c.lineWidth = 2.4;
+    if (b.k === 'take') { c.fillStyle = col; c.fillRect(-5, -8, 1.8, 16); poly(c, [[-3, -8], [7, -4.6], [-3, -.6]], col); } else { c.beginPath(); c.moveTo(1, -7.5); c.lineTo(7.5, -7.5); c.lineTo(7.5, 7.5); c.lineTo(1, 7.5); c.stroke(); c.beginPath(); if (b.k === 'in') { c.moveTo(-8.5, 0); c.lineTo(2.5, 0); c.moveTo(-1.5, -4); c.lineTo(2.8, 0); c.lineTo(-1.5, 4); } else { c.moveTo(3, 0); c.lineTo(-8, 0); c.moveTo(-4, -4); c.lineTo(-8.3, 0); c.lineTo(-4, 4); } c.stroke(); } c.restore(); }
+  for (const b of G.blds) if (b.tk && (b.o === 0 || b.seen)) { const q = b.tk.t / takeTime(b), rr2 = b.w * 16 + 12; c.strokeStyle = 'rgba(16,24,28,.7)'; c.lineWidth = 8; c.beginPath(); c.arc(b.x, b.y, rr2, 0, 6.29); c.stroke(); c.strokeStyle = G.players[b.tk.o].col; c.lineWidth = 5; c.beginPath(); c.arc(b.x, b.y, rr2, -1.571, -1.571 + q * 6.283); c.stroke(); }
 }
 // ---------- الجسور ----------
 function syncBridges() { // يرسم الماء والحطام مكان الجسر المهدّم على صورة الأرض، ويعيد الأصل عند الإصلاح
