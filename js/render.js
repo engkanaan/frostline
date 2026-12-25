@@ -24,7 +24,7 @@ function stamp(s, a, f, col) { const g = s.getContext('2d'), q = s.width / s.W; 
 // نسخ مصغّرة من الرسوم المفصّلة: يُختار أقربها للحجم المعروض فتبقى الخطوط ناعمة
 const fit = (c, s) => { const t = c.getTransform(), z = Math.hypot(t.a, t.b) * 1.15; let b = s; for (const m of s.mip) if (m.width / s.W >= z) b = m; return b; };
 function artSprite(key, w, h, k, f, col, draw) { const a = artOf(k); if (!a) return sprite(key, w, h, draw); let s = CACHE.get(key); if (!s) { s = mkc(w * 5, h * 5); s.W = w; s.H = h; stamp(s, a, f, col); CACHE.set(key, s); } return s; }
-for (const k in ART) { const a = ART[k], i = new Image(); i.onload = () => { a.img = i; const K = k.split('_'); for (const q of [...CACHE.keys()]) if (/^(B3|b|t)/.test(q) && q.includes(K[1] + K[0])) CACHE.delete(q); if (typeof artReady === 'function') artReady(); }; i.src = a.u; }
+for (const k in ART) { const a = ART[k], i = new Image(); i.onload = () => { a.img = i; const K = k.split('_'); for (const q of [...CACHE.keys()]) if (/^(B3|b|t)/.test(q) && q.includes(K[1] + K[0])) CACHE.delete(q); FRAMES.clear(); if (typeof artReady === 'function') artReady(); }; i.src = a.u; }
 const put = (c, s, x, y, a) => { c.save(); c.translate(x, y); if (a) c.rotate(a); c.drawImage(s.mip ? fit(c, s) : s, -s.W / 2, -s.H / 2, s.W, s.H); c.restore(); };
 const rr = (c, x, y, w, h, r, f) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = f; c.fill(); };
 const poly = (c, p, f) => { c.beginPath(); p.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath(); c.fillStyle = f; c.fill(); };
@@ -68,35 +68,13 @@ const TUR = {
   scout(c, f, col, h) { rr(c, 2, -1.2, 12, 2.4, 1, '#2f3434'); circ(c, 0, 0, 4.6, dark(h, .2)); circ(c, -.6, -.8, 3.4, lite(h, .15)); },
   arty(c, f, col, h) { if (f === 'us') { rr(c, 2, -2, 30, 4, 1, dark(h, .4)); rr(c, 29, -3, 4, 6, 1, dark(h, .55)); rr(c, -13, -8, 18, 16, 3, lite(h, .1)); c.fillStyle = lite(h, .32); c.fillRect(-12, -8, 16, 3); c.fillStyle = col; c.fillRect(-13, -7, 3, 14); } else { rr(c, -14, -8.5, 22, 17, 2, dark(h, .25)); for (let i = 0; i < 4; i++) { rr(c, -13, -7.5 + i * 4, 22, 3, 1.5, lite(h, .2)); circ(c, 8, -6 + i * 4, 1.4, '#20282a'); } } },
 };
-// جندي واحد بثمانية اتجاهات وأربع خطوات مشي؛ low يعني أنه داخل خندق
-function soldier(c, k, f, col, a, fr, low, role) {
-  const gx = Math.cos(a), gy = Math.sin(a) * .7, us = f === 'us', away = gy < -.35, coat = mix(us ? '#76805a' : '#8c7449', col, .3), vest = mix(us ? '#4c5639' : '#6d5834', col, .22), pant = us ? '#8d8562' : '#5c4d36', ln = (x0, y0, x1, y1, w, s) => { c.strokeStyle = s; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
-  if (!low) { const st = [0, 1, 0, -1][fr] * 2.6; for (const q of [-1, 1]) { const fx = q * 1.9 + gx * q * st, fy = 8.4 + gy * q * st * .7; ln(q * 1.7, 3, fx, fy - 1, 3, pant); rr(c, fx - 2 + gx * .7, fy - 1, 4.2, 2.6, 1, '#2a2420'); } if (!us) poly(c, [[-4, 1], [4, 1], [4.9, 6], [-4.9, 6]], dark(coat, .12)); }
-  const gun = () => {
-    if (k === 'eng') { if (role) { rr(c, gx * 5 - 3.5, 1.5 + gy * 4, 7, 5, 1, '#c8503a'); c.fillStyle = '#2b3132'; c.fillRect(gx * 5 - 1.5, .3 + gy * 4, 3, 1.4); } else { ln(gx * 2, -1 + gy * 2, gx * 9, -.5 + gy * 9, 2, '#4b5558'); ln(gx * 9, -.5 + gy * 9, gx * 11.5, 1.2 + gy * 11, 1.6, '#e2bf4a'); } }
-    else if (k === 'sapper' && !role) { rr(c, gx * 5 - 4, -.5 + gy * 4, 8, 5.6, 1, '#c23b2e'); c.fillStyle = '#f2d9a0'; c.fillRect(gx * 5 - 4, 1.4 + gy * 4, 8, 1.4); ln(gx * 5, -.5 + gy * 4, gx * 5 + 2.5, -4 + gy * 4, .9, '#2b2622'); circ(c, gx * 5 + 2.6, -4.4 + gy * 4, 1.1, '#ffd65a'); }
-    else if (k === 'at' && role === 0) { ln(-gx * 8, -5.5 - gy * 8, gx * 10, -5.5 + gy * 10, 3.8, us ? '#55624a' : '#4b5638'); ln(gx * 8, -5.5 + gy * 8, gx * 11, -5.5 + gy * 11, 4.6, us ? '#30352c' : '#6b5a34'); }
-    else if (k === 'aa' && role === 0) { ln(-gx * 7, -4 - gy * 7, gx * 8, -9 + gy * 8, 3.4, '#5c6a70'); circ(c, gx * 9.5, -9.8 + gy * 9, 2.1, '#e7ede9'); rr(c, gx * 2 - 1.5, -4, 3, 3.6, .8, '#2b3132'); }
-    else { ln(gx * .5, -.8 + gy * .5, gx * 5, -1.4 + gy * 5, 2.4, us ? '#3a3f3a' : '#7a4f2c'); ln(gx * 5, -1.4 + gy * 5, gx * 12, -2 + gy * 12, 1.5, '#1f2324'); if (!us) ln(gx * 5, -1 + gy * 5, gx * 5.6, 1.8 + gy * 5, 1.8, '#2a2622'); }
-    for (const q of [-1, 1]) ln(q * 3.8, -2.6, gx * (q > 0 ? 6 : 3), -1 + gy * (q > 0 ? 6 : 3), 2.5, coat); circ(c, gx * 6, -1.2 + gy * 6, 1.2, '#d8a67c');
-  };
-  const pack = () => { rr(c, -gx * 4 - 2.9, -4.4 - gy * 2.4, 5.8, 7, 1.6, dark(vest, .25)); c.fillStyle = lite(vest, .18); c.fillRect(-gx * 4 - 2.4, -4.2 - gy * 2.4, 4.8, 1.4); if (role === 3) ln(-gx * 4 + 1.5, -5, -gx * 5 + 2, -17, .8, '#1f2324'); };
-  if (away) gun(); else pack();
-  rr(c, -4.2, -5.2, 8.4, 9.2, 2.8, coat); rr(c, -3.4, -4.4, 6.8, 6, 1.8, vest); c.fillStyle = lite(coat, .3); c.fillRect(-4, -4, 1.1, 6); c.fillStyle = dark(vest, .4); c.fillRect(-4.1, 1.7, 8.2, 1.5); if (!away) for (const x of [-2.9, -.4, 2]) { c.fillStyle = lite(vest, .16); c.fillRect(x, -.8, 1.8, 2.2); } else if (us) ln(-2.6, -4, 2.6, 1, .9, dark(vest, .3));
-  for (const q of [-1, 1]) rr(c, q * 4.2 - 1.3, -4, 2.6, 3.2, 1, col); if (away) pack(); else gun();
-  circ(c, gx * 1.1, -8 + gy * .5, 3.1, '#d8a67c'); if (!away) for (const q of [-1, 1]) { const ex = gx * 2.2 + q * 1.1 * (1 - Math.abs(gx) * .6); c.fillStyle = '#2a2420'; c.fillRect(ex - .4, -8, .9, 1); }
-  if (k === 'eng') { c.beginPath(); c.ellipse(0, -9.2, 4.5, 4, 0, 3.05, 6.38); c.fillStyle = us ? '#f0c33c' : '#e8803a'; c.fill(); rr(c, -5, -9.8, 10, 1.6, .8, us ? '#d3a524' : '#c5642a'); circ(c, -1.5, -11.2, 1.2, '#fff3c4'); for (const q of [-1, 1]) { c.fillStyle = '#ffd65a'; c.fillRect(q * 2.6 - .6, -4.6, 1.2, 6); } }
-  else if (k === 'sapper') { c.beginPath(); c.ellipse(0, -9.2, 4.3, 3.8, 0, 3.05, 6.38); c.fillStyle = us ? '#4a5148' : '#3f4a38'; c.fill(); rr(c, -4.6, -9.9, 9.2, 2, .8, '#d9482f'); if (!away) rr(c, gx * 1.5 - 2.8, -8.6, 5.6, 1.7, .8, '#ffb457'); }
-  else if (us) { c.beginPath(); c.ellipse(0, -9.3, 4.5, 3.6, 0, 3.05, 6.38); c.fillStyle = '#69734c'; c.fill(); rr(c, -4.7, -9.8, 9.4, 1.5, .7, '#4e5838'); circ(c, -1.6, -11, 1.2, '#8e9969'); c.fillStyle = '#4e5838'; for (const [x, y] of [[1.2, -11.6], [2.6, -10.6], [-.2, -10.6]]) c.fillRect(x, y, 1, 1); }
-  else { c.beginPath(); c.ellipse(0, -9.5, 4.1, 3.9, 0, 3.0, 6.43); c.fillStyle = '#59683f'; c.fill(); for (const q of [-1, 1]) rr(c, q * 3.7 - 1, -9.8, 2, 3.6, .9, '#6b4a2e'); circ(c, -1.4, -11.5, 1.3, '#83946180'); star(c, gx * 1.4, -10.6, 1.5, away ? '#59683f' : '#e8c35a'); }
-}
-const COUNT = { rifle: 4, at: 3, aa: 3, eng: 2, sapper: 2 };
+const COUNT = { rifle: 3, at: 2, aa: 2, eng: 1, sapper: 1 }; // المهندس وخبير التفجير فرد واحد
 const liftOf = u => { const d = UNITS[u.k]; return u.para > 0 ? u.para / DROP.fall * 80 : d.cat !== 'air' || u.land ? 0 : u.k === 'airship' ? 90 : d.cargo ? 78 : d.haul ? 24 * (u.alt ?? 1) : d.plane ? 26 : 16; };
 // هبوط بالمظلات: كل جندي بمظلته
 function descend(c, u, x, y, f, col) {
   const n = COUNT[u.k] || 3, up = liftOf(u);
   for (let i = 0; i < n; i++) { const a = 6.283 / n * i + .6, sw = Math.sin(R.time * 2 + i * 1.7 + u.id) * 4, gx = x + Math.cos(a) * 15, gy = y + Math.sin(a) * 11, X = gx + sw, Y = gy - up - (i % 2) * 7; c.fillStyle = 'rgba(12,18,20,.24)'; c.beginPath(); c.ellipse(gx + up * .3, gy + up * .2 + 4, 9, 4, 0, 0, 6.29); c.fill();
-    c.strokeStyle = 'rgba(240,238,225,.8)'; c.lineWidth = .7; c.beginPath(); for (const q of [-11, -4, 4, 11]) { c.moveTo(X + q, Y - 27); c.lineTo(X, Y - 8); } c.stroke(); put(c, sprite(`i${u.k}${f}${col}200${i}`, 34, 40, q => soldier(q, u.k, f, col, 1.571, 0, 0, i)), X, Y);
+    c.strokeStyle = 'rgba(240,238,225,.8)'; c.lineWidth = .7; c.beginPath(); for (const q of [-11, -4, 4, 11]) { c.moveTo(X + q, Y - 27); c.lineTo(X, Y - 8); } c.stroke(); put(c, man3(u.k, f, col, 2, 0, false, i), X, Y + 12);
     c.beginPath(); c.moveTo(X - 14, Y - 26); c.bezierCurveTo(X - 14, Y - 46, X + 14, Y - 46, X + 14, Y - 26); c.quadraticCurveTo(X + 9, Y - 30, X + 5, Y - 26); c.quadraticCurveTo(X, Y - 30, X - 5, Y - 26); c.quadraticCurveTo(X - 9, Y - 30, X - 14, Y - 26); c.fillStyle = '#efe9d6'; c.fill(); c.beginPath(); c.moveTo(X - 5, Y - 26); c.quadraticCurveTo(X - 6, Y - 40, X, Y - 41); c.quadraticCurveTo(X + 6, Y - 40, X + 5, Y - 26); c.quadraticCurveTo(X, Y - 30, X - 5, Y - 26); c.fillStyle = col; c.fill(); }
 }
 function props(c, x, y, a, L, r) { for (const [px, py, pz] of L) { const X = px * Math.cos(a) - py * Math.sin(a), Y = px * Math.sin(a) + py * Math.cos(a); c.save(); c.translate(x + X - pz * .25, y + Y - pz * .8); c.rotate(a + 1.571); c.fillStyle = 'rgba(225,232,232,.3)'; c.beginPath(); c.ellipse(0, 0, r, r * .3, 0, 0, 6.29); c.fill(); c.fillStyle = 'rgba(30,36,38,.7)'; const w = Math.abs(Math.cos(R.time * 30 + px)) * r; c.fillRect(-w, -.8, w * 2, 1.6); c.restore(); } }
@@ -113,20 +91,51 @@ function drawTrench(c, x, y, a, q, front) {
 function infantry(c, u, x, y, f, col) {
   const max = COUNT[u.k], n = Math.max(1, Math.ceil(u.hp / u.max * max)), low = u.dig >= 1, d8 = v => ((Math.round(v / .7854) % 8) + 8) % 8, L = [];
   if (u.dig > 0) drawTrench(c, x, y, u.da, Math.max(.3, u.dig));
-  for (let i = 0; i < n; i++) { const a = u.a + 6.283 / max * i + .6; let X = x + Math.cos(a) * 9.5, Y = y + Math.sin(a) * 7.5; if (low) { const q = (i - (n - 1) / 2) * 9; X = x - Math.sin(u.da) * q; Y = y + Math.cos(u.da) * q * .82 + 1; } L.push([X, Y, i]); }
-  L.sort((p, q) => p[1] - q[1]); for (const [X, Y, i] of L) { const fr = u.mv ? Math.floor(R.time * 9 + i * 1.3 + u.id) & 3 : 0, d = d8(u.t); if (!low) { c.fillStyle = 'rgba(12,18,20,.26)'; c.beginPath(); c.ellipse(X + 2.5, Y + 6, 5.4, 2.6, 0, 0, 6.29); c.fill(); } put(c, sprite(`i${u.k}${f}${col}${d}${fr}${low ? 1 : 0}${i}`, 34, 40, q => soldier(q, u.k, f, col, d * .7854, fr, low, i)), X, Y - 1); }
+  for (let i = 0; i < n; i++) { const [fx, fy] = max > 2 ? [[-12, -4], [12, -4], [0, 7]][i] : max > 1 ? [[-10, -1], [10, 2]][i] : [0, 0]; let X = x + fx, Y = y + fy; if (low) { const q = (i - (n - 1) / 2) * 14; X = x - Math.sin(u.da) * q; Y = y + Math.cos(u.da) * q * .82 + 1; } L.push([X, Y, i]); }
+  L.sort((p, q) => p[1] - q[1]); for (const [X, Y, i] of L) { const fr = u.mv ? Math.floor(R.time * 9 + i * 1.3 + u.id) & 3 : 0, d = d8(u.t); if (!low) { c.fillStyle = 'rgba(12,18,20,.26)'; c.beginPath(); c.ellipse(X + 3.5, Y + 8.5, 8, 3.8, .3, 0, 6.29); c.fill(); } put(c, man3(u.k, f, col, d, fr, low, i), X, Y + 7); }
   if (low) drawTrench(c, x, y, u.da, 1, true);
 }
+// ---------- مجسمات المركبات ----------
+// تُبنى من الرسمة العلوية نفسها، طبقات فوق بعضها بميل المباني (B3): جنزير أو عجلات، ثم هيكل يضيق للأعلى، ثم برج ومدفع.
+// h1 ارتفاع الجنزير، h2 ظهر المركبة، w نصف عرض الهيكل، q التضييق | tz ارتفاع البرج، bx بداية المدفع، tq تضييق البرج
+const PROF = {
+  tank: { h1: 6.5, h2: 11, w: 9.4, q: .86, tz: 7, bx: 8.6, tq: .8 }, lynx: { h1: 5.5, h2: 9.5, w: 7.6, q: .82, tz: 6, bx: 7.6, tq: .78 }, sniper: { h1: 6.5, h2: 11, w: 9.2, q: .88, tz: 7, bx: 8, tq: .82 }, guided: { h1: 6.5, h2: 10.5, w: 9.2, q: .87, tz: 8, bx: 99, tq: .95 },
+  react: { h1: 7, h2: 11.5, w: 11.2, q: .92, tz: 7, bx: 10.4, tq: .8 }, quad: { h1: 6.5, h2: 10.5, w: 9.7, q: .9, tz: 8, bx: 6, tq: .88 }, siege: { h1: 8, h2: 13.5, w: 13.2, q: .9, tz: 9, bx: 9, tq: .84 }, us_arty: { h1: 6.5, h2: 10, w: 9.2, q: .92, tz: 9, bx: 5, tq: .88 }, su_arty: { h1: 5, h2: 9, w: 8.4, q: .97, tz: 9, bx: 99, tq: .97 },
+  miner: { h1: 5, h2: 12, w: 10.2, q: .98 }, us_mcu: { h1: 5, h2: 14, w: 10.2, q: .97 }, su_mcu: { h1: 8, h2: 14, w: 12.2, q: .92 }, repair: { h1: 5, h2: 13, w: 8.7, q: .96 }, caru: { h1: 5, h2: 7.5, w: 6.4, q: .9, tz: 5, bx: 4.6, tq: .85 }, cars: { h1: 5.5, h2: 10, w: 7.7, q: .93, tz: 4.5, bx: 6, tq: .85 }, scout: { h1: 5, h2: 10, w: 8, q: .84, tz: 5, bx: 4.4, tq: .8 },
+  heli: { h1: 4, h2: 9, w: 6, q: .84 }, hauler: { h1: 4, h2: 11, w: 8.2, q: .9 }, fighter: { h1: 1.6, h2: 5.5, w: 4.4, q: .8 }, bomber: { h1: 2, h2: 7.5, w: 6.4, q: .84 },
+}, DIRS = 32, FRAMES = new Map(), VS = typeof screen !== 'undefined' && Math.min(screen.width, screen.height) < 600 ? 2.2 : 3;
+const profOf = (k, f) => PROF[f + '_' + k] || PROF[k];
+function cutOf(s, id, keep) { s.cut = s.cut || {}; if (s.cut[id]) return s.cut[id]; const o = mkc(Math.ceil(s.W * VS), Math.ceil(s.H * VS)), g = o.getContext('2d'), src = s.mip ? s.mip.reduce((b, m) => m.width >= o.width ? m : b, s) : s; g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, o.width, o.height); if (keep) { const [x0, x1, y1] = keep, X = v => (v + s.W / 2) * VS, Y = v => (v + s.H / 2) * VS; g.globalCompositeOperation = 'destination-in'; g.fillRect(X(x0), Y(-y1), X(x1) - X(x0), Y(y1) - Y(-y1)); } return s.cut[id] = o; }
+function toned(o, k) { const n = Math.round(k * 20); if (!n) return o; o.tone = o.tone || {}; if (o.tone[n]) return o.tone[n]; const t = mkc(o.width, o.height), g = t.getContext('2d'); g.drawImage(o, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(12,18,20,${n / 20})`; g.fillRect(0, 0, t.width, t.height); return o.tone[n] = t; }
+// حدود الرسمة الفعلية، مرة واحدة لكل رسمة، كي لا تُحفظ مساحات فارغة
+function boundsOf(s) { if (s.bb) return s.bb; const k = 72 / s.W, o = mkc(72, Math.ceil(s.H * k)), g = o.getContext('2d', { willReadFrequently: true }); g.drawImage(s, 0, 0, o.width, o.height); const D = g.getImageData(0, 0, o.width, o.height).data; let x0 = 99, x1 = 0, y0 = 99, y1 = 0; for (let y = 0; y < o.height; y++) for (let x = 0; x < o.width; x++) if (D[(y * o.width + x) * 4 + 3] > 6) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); } return s.bb = [x0 / k - s.W / 2 - 1, x1 / k - s.W / 2 + 1, y0 / k - s.H / 2 - 1, y1 / k - s.H / 2 + 1]; }
+// صورة جاهزة لجزء من المركبة باتجاه واحد. تُبنى عند أول حاجة وتُحذف الأقدم
+function vehFrame(key, s, P, tur, d, ground) {
+  const id = `${key}${tur ? 't' : 'b'}${d}${ground ? 1 : 0}`; let o = FRAMES.get(id); if (o) { FRAMES.delete(id); FRAMES.set(id, o); return o; }
+  const a = d / DIRS * 6.2832, W = s.W, H = s.H, C = Math.cos(a), Q = Math.sin(a), [l, r, u, v] = boundsOf(s), X = [], Y = [], top = tur ? P.tz : P.h2; for (const [x, y] of [[l, u], [r, u], [l, v], [r, v]]) { X.push(x * C - y * Q); Y.push(x * Q + y * C); }
+  const x0 = Math.min(...X) - top * B3.kx - 1, x1 = Math.max(...X) + (ground ? top * .62 : 0) + 1, y0 = Math.min(...Y) - top * B3.kz - 1, y1 = Math.max(...Y) + (ground ? top * .42 : 0) + 1, Z = Math.ceil((x1 - x0) * VS), Zh = Math.ceil((y1 - y0) * VS), cx = -x0 * VS, cy = -y0 * VS; o = mkc(Z, Zh); o.x = x0; o.y = y0; o.W = Z / VS; o.H = Zh / VS; const g = o.getContext('2d'); g.imageSmoothingQuality = 'high';
+  const lay = (im, z, q, k, G = g, sx = -B3.kx, sy = -B3.kz) => { G.setTransform(VS, 0, 0, VS, cx + z * sx * VS, cy + z * sy * VS); G.transform(C * q, Q * q, -Q * q, C * q, 0, 0); G.drawImage(k === null ? toned(im, 1) : toned(im, k), -W / 2, -H / 2, W, H); };
+  const pile = (im, z0, z1, q0, q1, k0, k1, top) => { const n = Math.ceil((z1 - z0) * VS * .84 / 1.2); for (let i = 0; i <= n; i++) { const t = i / n; lay(im, z0 + (z1 - z0) * t, q0 + (q1 - q0) * t, i === n ? top : k0 + (k1 - k0) * t); } };
+  if (tur) { const all = P.bx > 90, B = cutOf(s, 'body', [-W, all ? W : P.bx, H]), G = all ? null : cutOf(s, 'gun', [P.bx - 3, W, H]), gun = () => G && pile(G, P.tz * .32, P.tz * .32 + 2.4, 1, 1, .5, .3, 0), body = () => pile(B, 0, P.tz, 1, P.tq, .6, .3, 0); if (Q > .1) { body(); gun(); } else { gun(); body(); } }
+  else {
+    const all = cutOf(s, 'all'), hull = cutOf(s, 'hull', [-W, W, P.w]);
+    if (ground) { const sh = mkc(Z, Zh), G = sh.getContext('2d'); for (let z = 0; z <= P.h2; z += 1) lay(z < P.h1 ? all : hull, z, 1, null, G, .62, .42); g.globalAlpha = .34; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(sh, 0, 0); g.globalAlpha = 1; }
+    pile(all, 0, P.h1, 1, 1, .7, .45, .12); pile(hull, P.h1, P.h2, 1, P.q, .5, .22, 0);
+  }
+  if (FRAMES.size > 1100) FRAMES.delete(FRAMES.keys().next().value); FRAMES.set(id, o); return o;
+}
+// أقرب اتجاه محفوظ، ثم دوران صغير يكمل الزاوية فتبقى الحركة ناعمة
+function putVeh(c, key, s, P, tur, x, y, a, ground) { const d = ((Math.round(a / 6.2832 * DIRS) % DIRS) + DIRS) % DIRS; let r = a - d / DIRS * 6.2832; r -= Math.round(r / 6.2832) * 6.2832; const o = vehFrame(key, s, P, tur, d, ground); c.save(); c.translate(x, y); c.rotate(r); c.drawImage(o, o.x, o.y, o.W, o.H); c.restore(); }
 function drawUnit(c, u, x, y, fac, col) {
   if (u.para > 0) return descend(c, u, x, y, fac, col);
   if (UNITS[u.k].cat === 'inf') return infantry(c, u, x, y, fac, col);
   if (FLY[u.k]) return drawBig(c, u, x, y, fac, col);
   const h = mix(HULL[fac], col, .34), pl = UNITS[u.k].plane, air = UNITS[u.k].cat === 'air' && !u.land, key = u.k + fac + col, b = artSprite('b' + key, 72, 66, `${fac}_${u.k}_body`, fac, col, q => BODY[u.k](q, fac, col, h)), lift = liftOf(u);
-  c.save(); c.globalAlpha = .26; c.translate(x + (UNITS[u.k].haul ? 4 + lift * .5 : air ? 14 : 3), y + (UNITS[u.k].haul ? 5 + lift * .7 : air ? pl ? 26 : 18 : 4)); c.rotate(u.a); c.fillStyle = '#0d1416'; c.beginPath(); if (pl) { c.ellipse(0, 0, 25, 4, 0, 0, 6.29); c.ellipse(-6, 0, 6, 20, 0, 0, 6.29); } else air ? c.ellipse(0, 0, 18, 8, 0, 0, 6.29) : c.roundRect(-19, -12, 38, 24, 4); c.fill(); c.restore();
-  put(c, b, x, y - lift, u.a);
-  if (TUR[u.k]) { const rec = u.cd > UNITS[u.k].cd - .12 && u.k !== 'scout' ? 3 : 0; put(c, artSprite('t' + key, 72, 32, `${fac}_${u.k}_turret`, fac, col, q => TUR[u.k](q, fac, col, h)), x - Math.cos(u.t) * rec, y - 1 - Math.sin(u.t) * rec, u.t); }
+  if (UNITS[u.k].cat === 'air') { c.save(); c.globalAlpha = .26; c.translate(x + (UNITS[u.k].haul ? 4 + lift * .5 : air ? 14 : 3), y + (UNITS[u.k].haul ? 5 + lift * .7 : air ? pl ? 26 : 18 : 4)); c.rotate(u.a); c.fillStyle = '#0d1416'; c.beginPath(); if (pl) { c.ellipse(0, 0, 25, 4, 0, 0, 6.29); c.ellipse(-6, 0, 6, 20, 0, 0, 6.29); } else air ? c.ellipse(0, 0, 18, 8, 0, 0, 6.29) : c.roundRect(-19, -12, 38, 24, 4); c.fill(); c.restore(); }
+  const P = profOf(u.k, fac), zb = P.h2, x0 = x, y0 = y, low = UNITS[u.k].cat !== 'air'; putVeh(c, key, b, P, false, x, y - lift, u.a, low); x -= zb * B3.kx; y -= zb * B3.kz; // ما بعد هذا يُرسم على ظهر المركبة
+  if (TUR[u.k]) { const rec = u.cd > UNITS[u.k].cd - .12 && u.k !== 'scout' ? 3 : 0; putVeh(c, key, artSprite('t' + key, 72, 32, `${fac}_${u.k}_turret`, fac, col, q => TUR[u.k](q, fac, col, h)), P, true, x - Math.cos(u.t) * rec, y - Math.sin(u.t) * rec, u.t); }
   if (u.k === 'miner') { const q = Math.min(1, (u.load || 0) / UNITS.miner.cap); if (q > .03) { const v = u.val / u.load, o = v > 2.4 ? 'dia' : v > 1.4 ? 'gem' : 'gold'; c.save(); c.translate(x, y); c.rotate(u.a); for (let i = 0; i < 9 * q; i++) circ(c, -14 + (i * 7) % 19, -4.5 + (i * 5) % 9, 3, i % 2 ? ORE[o].col : dark(ORE[o].col, .25)); c.restore(); } if (u.dg) { c.save(); c.translate(x, y); c.rotate(u.a); rr(c, 20, -8, 6, 16, 2.5, '#4b5153'); c.fillStyle = '#c9cfca'; for (let i = 0; i < 4; i++) c.fillRect(21 + (R.time * 20 + i) % 4, -7 + i * 4, 2, 2.4); c.restore(); if (Math.random() < .12) R.fx.push({ k: 'smoke', x: x + Math.cos(u.a) * 24, y: y + Math.sin(u.a) * 24, r: 3, l: .5, m: .5 }); } }
-  if (u.pl >= 1 && UNITS[u.k].plates) for (let i = 0; i < (u.pl | 0); i++) { c.fillStyle = '#ffe08a'; c.fillRect(x - 11 + i * 4.6, y + 19, 3.4, 2.4); }
+  if (u.pl >= 1 && UNITS[u.k].plates) for (let i = 0; i < (u.pl | 0); i++) { c.fillStyle = '#ffe08a'; c.fillRect(x0 - 11 + i * 4.6, y0 + 19, 3.4, 2.4); }
   if (u.in && u.in.length) { const e = u.in[0].k === 'eng', X = x - Math.cos(u.a) * 9, Y = y - Math.sin(u.a) * 9 - 3; circ(c, X, Y, 4, e ? fac === 'us' ? '#f0c33c' : '#e8803a' : fac === 'us' ? '#69734c' : '#59683f'); circ(c, X - 1.2, Y - 1.3, 1.3, 'rgba(255,255,255,.5)'); }
   if (u.k === 'repair') { c.save(); c.translate(x, y); c.rotate(u.t); rr(c, -4, -1.5, 19, 3, 1, '#d8a13a'); circ(c, 15, 0, 2.4, '#3a4140'); c.restore(); }
   if (UNITS[u.k].haul) { const spin = u.land ? 5 : 24; for (const [px, py] of fac === 'us' ? [[17, 0], [-17, 0]] : [[0, 17], [0, -17]]) { const X = x + px * Math.cos(u.a) - py * Math.sin(u.a), Y = y - lift - 3 + px * Math.sin(u.a) + py * Math.cos(u.a); circ(c, X, Y, 17, 'rgba(225,235,235,.13)'); c.save(); c.translate(X, Y); c.rotate(R.time * spin * (px + py > 0 ? 1 : -1)); c.fillStyle = 'rgba(28,34,36,.75)'; for (let i = 0; i < 3; i++) { c.rotate(2.094); c.fillRect(0, -1, 17, 2); } circ(c, 0, 0, 2.2, '#2a3032'); c.restore(); } }
@@ -161,7 +170,7 @@ function smokeUp(b) {
 }
 function icon(k, fac, col, w = 72, h = 48) { // صورة زر الإنتاج
   const cv = mkc(w * 2, h * 2), c = cv.getContext('2d'); c.scale(2, 2); c.translate(w / 2, h / 2);
-  if (BLDS[k]) { const d = BLDS[k], d1 = d.w === 1, s = bld3(k, fac, col), z = d1 ? 1.15 : Math.min(w / (d.w * TILE + 8), h / (d.h * TILE + 22)); c.imageSmoothingQuality = 'high'; c.scale(z, z); const y = d1 ? 5 : k === 'hq' ? 12 : 11; put(c, s, d1 ? 2 : 3, y); if (k === 'oil') put(c, pump3(col, 3), 3, y); if (PART[k]) put(c, part3(k, fac, col, k === 'radar' ? .5 : -.5), d1 ? 2 : 3, y); } else { const inf = UNITS[k].cat === 'inf'; const z = FLY[k] ? .56 : inf ? 1.4 : UNITS[k].plane ? .95 : 1.25; c.scale(z, z); drawUnit(c, { k, id: 1, a: inf ? 0 : -.35, t: -.35, hp: 1, max: 1, mv: 0, cd: 0, load: 100, val: 100 }, -2, inf ? 2 : FLY[k] ? 58 : UNITS[k].plane ? 24 : k === 'hauler' ? 24 : UNITS[k].cat === 'air' ? 12 : 0, fac, col); }
+  if (BLDS[k]) { const d = BLDS[k], d1 = d.w === 1, s = bld3(k, fac, col), z = d1 ? 1.15 : Math.min(w / (d.w * TILE + 8), h / (d.h * TILE + 22)); c.imageSmoothingQuality = 'high'; c.scale(z, z); const y = d1 ? 5 : k === 'hq' ? 12 : 11; put(c, s, d1 ? 2 : 3, y); if (k === 'oil') put(c, pump3(col, 3), 3, y); if (PART[k]) put(c, part3(k, fac, col, k === 'radar' ? .5 : -.5), d1 ? 2 : 3, y); } else { manB = -9; const inf = UNITS[k].cat === 'inf'; const z = FLY[k] ? .42 : inf ? COUNT[k] > 2 ? 1 : 1.12 : UNITS[k].plane ? .85 : k === 'mcu' || k === 'hauler' || k === 'siege' ? .92 : 1.1; c.scale(z, z); drawUnit(c, { k, id: 1, a: inf ? 0 : -.35, t: inf ? .8 : -.35, hp: 1, max: 1, mv: 0, cd: 0, load: 100, val: 100 }, -1, inf ? COUNT[k] > 2 ? 9 : 7 : FLY[k] ? k === 'cargo' ? 84 : 96 : UNITS[k].plane ? 24 : k === 'hauler' ? 28 : UNITS[k].cat === 'air' ? 16 : k === 'siege' || k === 'mcu' ? 9 : 7, fac, col); }
   return cv;
 }
 
@@ -196,6 +205,7 @@ const toWorld = (sx, sy) => ({ x: R.cam.x + sx / R.cam.z, y: R.cam.y + sy / R.ca
 function initRender() { R.ground = paintGround(W.map, Math.min(32, (Math.min(screen.width, screen.height) < 600 ? 3000 : 4096) / W.n | 0)); R.fog = mkc(W.n, W.n); R.fogD = R.fog.getContext('2d').createImageData(W.n, W.n); R.fogA = new Float32Array(W.n * W.n).fill(255); R.mini = paintGround(W.map, 4); R.fx = []; R.pings = []; R.says = []; R.brOld = []; syncBridges(); prebake(); }
 function bar(c, x, y, w, h, q, en) { c.fillStyle = 'rgba(10,16,18,.75)'; c.fillRect(x - w / 2 - 1, y - 1, w + 2, h + 2); c.fillStyle = en ? '#ff5340' : q > .6 ? '#8fd06a' : q > .3 ? '#e8bd4a' : '#e0563f'; c.fillRect(x - w / 2, y, w * clamp(q, 0, 1), h); }
 function frame(dt, al, ui) {
+  manB = 0;
   R.time += dt; const c = R.c, m = R.cam, z = m.z * R.dpr; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#10181c'; c.fillRect(0, 0, R.cv.width, R.cv.height);
   let sx = 0, sy = 0; if (R.shake > 0) { R.shake -= dt; if (!ui.calm) { sx = (Math.random() - .5) * 7; sy = (Math.random() - .5) * 7; } }
   c.setTransform(z, 0, 0, z, (-m.x + sx) * z, (-m.y + sy) * z); c.imageSmoothingEnabled = true;

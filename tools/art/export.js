@@ -13,7 +13,7 @@ const { chromium } = require(process.env.PW || '/opt/npm-tools/node_modules/play
         if (FLY[k]) { B3.SS = 6; const m = new Mesh(); FLY[k].make(m, f, COL[f]); add(`${f}_${k}`, n, 'big', bake(m, FLY[k].w, FLY[k].h, false), 6); continue; }
         add(`${f}_${k}_body`, n + (TUR[k] ? ' - الجسم' : ''), 'veh', ...flat(76, 70, c => BODY[k](c, f, COL[f], h))); if (TUR[k]) add(`${f}_${k}_turret`, n + ' - البرج', 'veh', ...flat(80, 40, c => TUR[k](c, f, COL[f], h))); }
       B3.SS = 9; for (const k in D3) { if (!BLDS[k] || k === 'oil') continue; const m = new Mesh(); D3[k](m, f, COL[f]); add(`${f}_${k}`, bname(k, f) + (PART[k] ? ' - القاعدة' : ''), 'bld', bake(m, BLDS[k].w * TILE + 60, BLDS[k].h * TILE + 96, false), 9); }
-      for (const k in COUNT) { const [cv, s] = flat(34, 40, c => soldier(c, k, f, COL[f], 1.0, 0, 0, 0)); add(`${f}_${k}`, F.units[k], 'inf', cv, s); }
+      for (const k in COUNT) { manB = 0; const cv = man3(k, f, COL[f], 1, 0, false, 0); add(`${f}_${k}`, F.units[k], 'inf', cv, 3); }
     }
     B3.SS = 9; { const m = new Mesh(); D3.oil(m, 'us', COL.n); add('n_oil', 'محطة نفط - القاعدة', 'neu', bake(m, 124, 160, false), 9); }
     const real = bake; bake = (m, w, h) => real(m, w, h, false); [['بيت صغير', 2, 2, 0, 0], ['بيت كبير', 3, 2, 1, 0], ['عمارة', 3, 2, 0, 1], ['متجر', 2, 2, 1, 2], ['حظيرة', 3, 2, 0, 3], ['طاحونة - بلا مراوح', 2, 2, 0, 4]].forEach(([n, w, h, v, st], i) => add(`n_house${st}_${w}`, n, 'neu', house3(w, h, v, false, false, st), 9)); bake = real; B3.SS = SS0;
