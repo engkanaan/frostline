@@ -3,11 +3,13 @@ const TILE = 32;
 const T = { GROUND: 0, ROAD: 1, WATER: 2, ROCK: 3, TREE: 4, BRIDGE: 5, BLOCK: 6 };
 const PASS = [1, 1, 0, 0, 0, 1, 0];
 
-// معامل ضرر كل سلاح ضد كل نوع درع
+// معامل ضرر كل سلاح ضد كل نوع درع. ما يصيب الطيران: فريق الدفاع الجوي وبطاريته، والعربة الخفيفة الأمريكية، ودبابة واحدة لكل جيش
+// (الموجهة والرشاشة)، والمروحية المدرعة والمقاتلة، وبرج الدفاع بضرر أقل. الرماة ومضادو الدروع وبقية الدبابات لا يصيبونه
 const DMG = {
-  bullet: { inf: 1, light: .55, heavy: .15, air: .5, ship: 0, bld: .15 },
+  bullet: { inf: 1, light: .55, heavy: .15, air: 0, ship: 0, bld: .15 },
   shell: { inf: .6, light: 1, heavy: 1, air: 0, ship: 0, bld: .9 },
-  rocket: { inf: .3, light: 1.1, heavy: 1.15, air: .8, ship: .3, bld: .9 },
+  rocket: { inf: .3, light: 1.1, heavy: 1.15, air: 0, ship: 0, bld: .9 }, // قاذف محمول ضد الدروع
+  seeker: { inf: .3, light: 1.1, heavy: 1.15, air: .8, ship: .3, bld: .9 }, // صاروخ موجّه: الدبابة الموجهة والمروحية
   flak: { inf: 1.1, light: .9, heavy: .42, air: .8, ship: .5, bld: .3 },
   siege: { inf: 1, light: 1, heavy: .95, air: 0, ship: 0, bld: 1.6 },
   aagun: { inf: 0, light: 0, heavy: 0, air: 1.2, ship: .45, bld: 0 },
@@ -39,13 +41,13 @@ const UNITS = {
   // دبابات خاصة بكل جيش: fac الجيش، tech المبنى الذي يفتحها
   lynx: { cat: 'veh', tab: 'tnk', fac: 'us', arm: 'light', cost: 440, time: 10, hp: 290, speed: 90, range: 5.8, dmg: 21, cd: 1.1, w: 'shell', smoke: 1, sight: 8, r: 14, need: 'factory', tech: 'radar' },
   sniper: { cat: 'veh', tab: 'tnk', fac: 'us', arm: 'heavy', cost: 850, time: 18, hp: 520, speed: 58, range: 9, dmg: 112, cd: 3, w: 'shell', aim: 1, sight: 9, r: 16, need: 'factory', tech: 'lab' },
-  guided: { cat: 'veh', tab: 'tnk', fac: 'us', arm: 'heavy', cost: 800, time: 17, hp: 510, speed: 66, range: 8, dmg: 72, cd: 2.3, w: 'rocket', sight: 8, r: 16, need: 'factory', tech: 'lab' },
+  guided: { cat: 'veh', tab: 'tnk', fac: 'us', arm: 'heavy', cost: 800, time: 17, hp: 510, speed: 66, range: 8, dmg: 72, cd: 2.3, w: 'seeker', sight: 8, r: 16, need: 'factory', tech: 'lab' },
   react: { cat: 'veh', tab: 'tnk', fac: 'su', arm: 'heavy', cost: 780, time: 16, hp: 600, speed: 56, range: 6, dmg: 50, cd: 1.7, w: 'shell', plates: 5, sight: 7, r: 17, need: 'factory', tech: 'radar' },
   quad: { cat: 'veh', tab: 'tnk', fac: 'su', arm: 'heavy', cost: 620, time: 13, hp: 440, speed: 60, range: 5.8, dmg: 14, cd: .24, w: 'flak', sight: 8, r: 16, need: 'factory', tech: 'radar' },
   siege: { cat: 'veh', tab: 'tnk', fac: 'su', arm: 'heavy', cost: 1050, time: 21, hp: 880, speed: 42, range: 5.5, dmg: 105, cd: 3, w: 'siege', splash: 1.1, sight: 6, r: 19, need: 'factory', tech: 'lab' },
   repair: { cat: 'veh', arm: 'light', cost: 420, time: 12, hp: 240, speed: 66, range: 3, dmg: 0, cd: 1, heal: 22, sight: 6, r: 14, need: 'factory' },
   arty: { cat: 'veh', arm: 'light', cost: 750, time: 16, hp: 200, speed: 48, range: 11, min: 3, dmg: 80, cd: 4.6, w: 'blast', splash: 1.5, sight: 6, r: 16, need: 'factory', tech: 'radar' },
-  heli: { cat: 'air', arm: 'air', cost: 950, time: 20, hp: 320, speed: 122, range: 6, dmg: 36, cd: 1.1, w: 'rocket', sight: 9, r: 17, need: 'helipad' },
+  heli: { cat: 'air', arm: 'air', cost: 950, time: 20, hp: 320, speed: 122, range: 6, dmg: 36, cd: 1.1, w: 'seeker', sight: 9, r: 17, need: 'helipad' },
   // طائرات: تنطلق من القاعدة الجوية وتعود للتزود، ammo عدد الطلقات
   fighter: { cat: 'air', plane: 1, guard: 1, arm: 'air', cost: 900, time: 18, hp: 260, speed: 235, range: 6.5, dmg: 44, cd: .7, w: 'aam', ammo: 6, sight: 9, r: 17, need: 'airfield' },
   bomber: { cat: 'air', plane: 1, arm: 'air', cost: 1200, time: 22, hp: 400, speed: 185, range: 1, dmg: 125, cd: .17, w: 'blast', splash: 1.7, ammo: 4, sight: 8, r: 20, need: 'airfield' },
@@ -99,10 +101,10 @@ const DESC = {
   expand: 'تنتج مركبة قيادة تؤسس قاعدة جديدة', fob: 'مقر إضافي: تبني حوله، ولا تُهزم ما دام قائمًا', caru: 'رشاش يطلق على الطيران تلقائيًا، ومقعد لفرقة أو مهندس', cars: 'رشاش ضد المشاة، ومقعد لفرقة أو مهندس',
   airship: 'قلعة طائرة مدرعة، تحلق عاليًا فلا تصلها إلا الصواريخ والمدافع المضادة للطيران، وتلقي قنابل تقليدية ثقيلة', cargo: 'تنزل المظليين ثم تغادر',
   power: 'تغذي المباني، ومن دونها تتوقف المضادات ويبطؤ البناء',
-  rifle: 'فعّالة ضد المشاة وتحتل نقاط الإمداد', at: 'ضد الدروع، ويصيب المروحيات بضرر أقل', aa: 'صواريخ محمولة ضد الطائرات والمروحيات فقط', miner: 'تجمع المعادن وتعيدها إلى المصهر وحدها',
+  rifle: 'فعّالة ضد المشاة وتحتل نقاط الإمداد، ولا تصيب الطيران', at: 'ضد الدبابات والمركبات والمباني، ولا يصيب الطيران', aa: 'صواريخ محمولة ضد الطائرات والمروحيات فقط', miner: 'تجمع المعادن وتعيدها إلى المصهر وحدها',
   smelter: 'يحوّل المعادن إلى موارد، ومعه عربة مجانية', house: 'يدخله المشاة ويطلقون النار منه', scout: 'سريعة وترى بعيدًا',
-  tank: 'عماد الهجوم البري', lynx: 'سريعة، وتطلق ستار دخان يحميها حين تتضرر', sniper: 'مدى بعيد، وضررها أعلى 50% وهي ثابتة', guided: 'صواريخ تصيب الدروع والطيران من بعيد',
-  react: 'صفائح تمتص خمس ضربات ثم تتجدد', quad: 'تحصد المشاة وتصيب الطيران', siege: 'مدفع ضخم يهدم المباني والبيوت، بطيئة وشديدة التحمّل', lab: 'يُظهر أقوى الدبابات', repair: 'تُصلح المركبات والمباني القريبة', arty: 'قصف بعيد المدى، ضعيف عن قرب', heli: 'تطير فوق كل التضاريس',
+  tank: 'عماد الهجوم البري', lynx: 'سريعة، وتطلق ستار دخان يحميها حين تتضرر', sniper: 'مدى بعيد، وضررها أعلى 50% وهي ثابتة', guided: 'صواريخ تصيب الدروع من بعيد، والدبابة الأمريكية الوحيدة التي تصيب الطيران',
+  react: 'صفائح تمتص خمس ضربات ثم تتجدد', quad: 'تحصد المشاة، والدبابة السوفيتية الوحيدة التي تصيب الطيران', siege: 'مدفع ضخم يهدم المباني والبيوت، بطيئة وشديدة التحمّل', lab: 'يُظهر أقوى الدبابات', repair: 'تُصلح المركبات والمباني القريبة', arty: 'قصف بعيد المدى، ضعيف عن قرب', heli: 'تطير فوق كل التضاريس، وتصيب الدروع والمروحيات',
   hq: 'خسارته تعني الهزيمة', depot: 'دخل إضافي و10 وحدات للسعة', barracks: 'تدرّب المشاة', factory: 'ينتج المركبات',
   tower: 'ضد القوات البرية، ويصيب الجو بضرر أقل', sam: 'مدى بعيد ضد الطائرات والمروحيات فقط', airfield: 'تتسع لـ4 طائرات وتزودها بالذخيرة',
   fighter: 'تعترض طائرات الخصم قرب قاعدتها وحدها', bomber: 'قنابل تقليدية تدمر المباني، ثم تعود للتزود', radar: 'رؤية واسعة، ويُظهر دبابات جديدة والمدفعية', helipad: 'ينتج المروحيات',

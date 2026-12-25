@@ -9,3 +9,7 @@ for (let i = 0; i < 20 * 120 && t.hp > 0; i++) { S.step(); for (const e of W.ev)
 console.log('قنابل', ev, 'عادت', landed, 'قوة الهدف', hp0, '→', t.hp | 0); assert(ev >= 4 && landed && t.hp < hp0);
 mk(1, 'power', 5, 4); for (const [dx, dy] of [[-2, 4], [4, -2]]) mk(1, 'sam', dx, dy); b.ord = null; b.hp = b.max; S.order([b.id], 'atk', 0, 0, hq(1).id); hq(1).seen = true;
 for (let i = 0; i < 20 * 90 && b.hp > 0; i++) { S.step(); W.ev.length = 0; } console.log('أسقطها الدفاع الجوي:', b.hp <= 0); assert(b.hp <= 0);
+{ // من يصيب الطيران: قائمة محددة، وما عداها لا يصيبه
+  const hits = a => Object.keys(UNITS).filter(k => UNITS[k].dmg && DMG[UNITS[k].w][a] > 0).sort().join(); console.log('يصيب الطائرات:', hits('air'), '| يصيب المنطاد:', hits('ship'));
+  assert.strictEqual(hits('air'), ['aa', 'caru', 'fighter', 'guided', 'heli', 'quad'].sort().join()); assert.strictEqual(hits('ship'), hits('air'));
+}

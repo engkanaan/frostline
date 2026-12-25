@@ -278,7 +278,7 @@ function order(ids, type, x, y, tid) {
   if (type === 'bridge') { const i = tid >> 1, e = W.bridges[i].ends[tid & 1]; for (const u of us) if (u.k === 'eng' || u.k === 'sapper') { setGoal(u, 'bridge', e.x, e.y); u.ord.b = i; } return; }
   if (type === 'take') { const b = get(tid); for (const u of us) if (b && u.k === 'eng') { setGoal(u, 'take', b.x, (b.ty + b.h + .5) * TILE); u.ord.id = tid; } return; }
   if (type === 'enter') { const b = get(tid); for (const u of us) if (b && u !== b && boards(u.k, b)) { setGoal(u, 'enter', b.x, isB(b) ? (b.ty + b.h + .5) * TILE : b.y); u.ord.id = tid; } return; }
-  if (type === 'atk') { for (const u of us) { const t = get(tid); if (!t) continue; if (u.dig >= 1 && canHit(u, t) && gap(u, t) <= rangeOf(u)) { u.tg = tid; continue; } if (canHit(u, t)) { digOut(u); u.ord = { t: 'atk', id: tid }; u.tg = tid; } else setGoal(u, 'amove', t.x, t.y); u.stuck = 0; u.wt = 0; } return; }
+  if (type === 'atk') { for (const u of us) { const t = get(tid); if (!t) continue; if (u.dig >= 1 && canHit(u, t) && gap(u, t) <= rangeOf(u)) { u.tg = tid; continue; } if (canHit(u, t)) { digOut(u); u.ord = { t: 'atk', id: tid }; u.tg = tid; } else if (!isB(t) && flies(t)) continue; else setGoal(u, 'amove', t.x, t.y); u.stuck = 0; u.wt = 0; } return; }
   const cols = Math.ceil(Math.sqrt(us.length)), sp = us.some(u => UNITS[u.k].cat !== 'inf') ? 38 : 27;
   const cx = us.reduce((s, u) => s + u.x, 0) / us.length, cy = us.reduce((s, u) => s + u.y, 0) / us.length, a = atanD(y - cy, x - cx);
   const rank = { tank: 0, scout: 1, rifle: 1, at: 2, aa: 3, miner: 3, heli: 2, repair: 3, arty: 4 };
@@ -534,7 +534,7 @@ function fire(e, t, d, occ) { // occ: جندي يطلق من داخل بيت
   const salvo = e.k === 'arty' && G.players[e.o].fac === 'su' ? 4 : 1, x = e.x + cosD(e.t) * L, y = e.y + sinD(e.t) * L;
   W.ev.push({ t: 'shot', w, x, y, a: e.t, k: e.k, su: G.players[e.o].fac === 'su' });
   for (let i = 0; i < salvo; i++) {
-    const sp = { bullet: 900, tower: 800, shell: 620, aam: 540, flak: 850, aagun: 900, siege: 480, rocket: 380, sam: 460, blast: 300 }[w] * (d.bomb ? .4 : 1), j = salvo > 1 ? 34 : 0, tx = t.x + (rnd() - .5) * j * 2, ty = t.y + (rnd() - .5) * j * 2;
+    const sp = { bullet: 900, tower: 800, shell: 620, aam: 540, flak: 850, aagun: 900, siege: 480, rocket: 380, seeker: 400, sam: 460, blast: 300 }[w] * (d.bomb ? .4 : 1), j = salvo > 1 ? 34 : 0, tx = t.x + (rnd() - .5) * j * 2, ty = t.y + (rnd() - .5) * j * 2;
     W.projs.push({ w, x, y, sx: x, sy: y, tx, ty, id: w === 'blast' ? 0 : t.id, src: e.id, o: e.o, dmg: d.dmg * vet / salvo * (salvo > 1 ? 1.15 : 1), sp, spl: d.splash || (d.tab === 'tnk' && w === 'shell' && rk >= 3 ? 1 : 0), oi: occ ? occ.i : -1, wait: i * .14, k: e.k, prog: 0 });
   }
 }
@@ -681,7 +681,7 @@ function aiThink(p) {
   const car = p.fac === 'us' ? 'caru' : 'cars';
   const types = Object.keys(UNITS).filter(k => UNITS[k].tab === 'tnk' && !lockOf(p.i, k)), tanks = us.filter(u => UNITS[u.k].tab === 'tnk').length;
   const lim = G.opt.level === 'hard' ? 3 : 2;
-  if (p.q.inf.length < lim && n('rifle') + n('at') < 16) buy(G.units.some(u => UNITS[u.k].cat === 'air' && foe(p.i, u.o)) && n('aa') < 4 ? 'aa' : n('rifle') <= n('at') * 1.5 ? 'rifle' : 'at');
+  if (p.q.inf.length < lim && n('rifle') + n('at') < 16) buy(n('aa') < Math.min(8, G.units.filter(u => UNITS[u.k].cat === 'air' && foe(p.i, u.o)).length * 2) ? 'aa' : n('rifle') <= n('at') * 1.5 ? 'rifle' : 'at');
   if (p.q.veh.length < lim) buy(hasB(p.i, 'smelter') && n('miner') < 2 * cnt('smelter') ? 'miner' : n('scout') < 2 ? 'scout' : tanks > 1 && n(car) < 1 ? car : tanks > 3 && !n('repair') ? 'repair' : hasB(p.i, 'radar') && n('arty') < tanks * .3 ? 'arty' : types[rnd() * types.length | 0]);
   const raid = planes.filter(u => u.k === 'bomber' && u.land && !u.ord && u.ammo >= UNITS.bomber.ammo);
   if (raid.length && G.time > M.atkAt * .5) { const ts = G.blds.filter(b => foe(p.i, b.o) && b.done >= 1).sort((a, b) => ({ power: 0, smelter: 0, sam: 1, tower: 1 }[a.k] ?? 2) - ({ power: 0, smelter: 0, sam: 1, tower: 1 }[b.k] ?? 2)), t = ts[rnd() * Math.min(5, ts.length) | 0]; if (t) order(raid.map(u => u.id), 'atk', 0, 0, t.id); }
