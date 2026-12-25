@@ -107,8 +107,10 @@ const PART = {
   },
 };
 const PARTN = { tower: 32, sam: 32, radar: 24 };
-function part3(k, f, col, a) { const n = PARTN[k], i = ((Math.round(a / 6.2832 * n) % n) + n) % n, key = `P3${k}${f}${col}${i}`; let s = CACHE.get(key); if (!s) { const m = new Mesh(); PART[k](m, f, col); m.spin(i / n * 6.2832); const g = bake(m, k === 'radar' ? 76 : 76, k === 'radar' ? 140 : 100, false), w = g.width / g.W; s = mkc(g.width, g.height); s.W = g.W; s.H = g.H; const c = s.getContext('2d'); for (let i = 0; i < 8; i++) c.drawImage(g, Math.cos(i * .7854) * w * .42, Math.sin(i * .7854) * w * .42); c.globalCompositeOperation = 'source-in'; c.fillStyle = '#1a2022'; c.fillRect(0, 0, s.width, s.height); c.globalCompositeOperation = 'source-over'; c.drawImage(g, 0, 0); CACHE.set(key, s); } return s; }
-function bld3(k, f, col) { const key = 'B3' + k + f + col; let s = CACHE.get(key); if (!s) { const m = new Mesh(), d = BLDS[k]; D3[k](m, f, col); const a = artOf(`${f}_${k}`), w = d.w * TILE + 60, h = d.h * TILE + 96; s = bake(m, w, h, a ? 2 : true); if (a) stamp(s, a, f, col); CACHE.set(key, s); } return s; }
+// خط داكن رفيع حول المجسم، ليطابق أسلوب الرسوم المحسّنة
+function rimmed(g) { const w = g.width / g.W * .42, s = mkc(g.width, g.height), c = s.getContext('2d'); s.W = g.W; s.H = g.H; for (let i = 0; i < 8; i++) c.drawImage(g, Math.cos(i * .7854) * w, Math.sin(i * .7854) * w); c.globalCompositeOperation = 'source-in'; c.fillStyle = '#1a2022'; c.fillRect(0, 0, s.width, s.height); c.globalCompositeOperation = 'source-over'; c.drawImage(g, 0, 0); return s; }
+function part3(k, f, col, a) { const n = PARTN[k], i = ((Math.round(a / 6.2832 * n) % n) + n) % n, key = `P3${k}${f}${col}${i}`; let s = CACHE.get(key); if (!s) { const m = new Mesh(); PART[k](m, f, col); m.spin(i / n * 6.2832); s = rimmed(bake(m, k === 'radar' ? 76 : 76, k === 'radar' ? 140 : 100, false)); CACHE.set(key, s); } return s; }
+function bld3(k, f, col) { const key = 'B3' + k + f + col; let s = CACHE.get(key); if (!s) { const m = new Mesh(), d = BLDS[k]; D3[k](m, f, col); const oil = k === 'oil', a = artOf(oil ? 'n_oil' : `${f}_${k}`), w = d.w * TILE + 60, h = d.h * TILE + 96; s = bake(m, w, h, a ? 2 : true); if (a) stamp(s, a, f, oil ? FACTIONS[f].colors[0] : col); CACHE.set(key, s); } return s; }
 // بيت من رسمة محسّنة: الظل من المجسم، والرسمة على قاعدته. لون السقف يتنوع، والثلج يغطيه، والنوافذ تضيء إن سكنه جنود
 const ROOF = [.72, .49, .6, .68, .32], ROOFC = [['#ffffff', '#b59a84', '#a9bcae', '#e2bd86'], ['#ffffff', '#c9d2d6', '#e6cdb4', '#d9d2b6'], ['#ffffff', '#cfd8dc', '#e8d2bf', '#d6d2ba'], ['#ffffff', '#c9a48c', '#b9c4cc', '#d8cdb0'], ['#ffffff', '#a99c98', '#c8b48a', '#b7c0c4']];
 function houseArt(a, w, h, v, snow, on, st, A, B) {
@@ -177,7 +179,7 @@ function pump3(col, i) { // عارضة تتأرجح ورأس يهبط ويصعد
   for (const q of [-1, 1]) for (const d of [-1, 1]) m.face([[1 + d * 7, Y + q * 4, 5], [1 + d * 7 + 2, Y + q * 4, 5], [1.8, Y + q * 1.6, 31], [.2, Y + q * 1.6, 31]], '#7b8486', [0, q, .1]).face([[1 + d * 7, Y + q * 4, 5], [1 + d * 7 + 2, Y + q * 4, 5], [1.8, Y + q * 1.6, 31], [.2, Y + q * 1.6, 31]], '#5f686a', [d * .9, 0, .3]);
   b.box(-19, Y - 1.8, 30, 41, 3.6, 3.6, col); b.box(20, Y - 2.2, 23, 5.5, 4.4, 12, dark(col, .12)); b.box(24.6, Y - 2.2, 25, 2, 4.4, 8, col); b.box(-21, Y - 2.4, 29, 5, 4.8, 5.4, '#4b5254'); b.tilt(a, 1, 31); m.t.push(...b.t);
   w.box(-20, Y + 3, 11.4, 9, 2.6, 3.2, '#4b5254'); w.box(-24, Y + 2.6, 9.6, 7, 3.6, 7, '#c8503a'); w.tilt(-f, -14, 13); m.t.push(...w.t); m.box(-19, Y - 4, 5, 10, 7, 9, '#5c6567'); const hx = 1 + Math.cos(a) * 24, hz = 27 + Math.sin(a) * 24; m.box(hx - .5, Y - .5, 5, 1, 1, Math.max(3, hz - 7), '#d6dcd6');
-  s = bake(m, 92, 120, false); CACHE.set(key, s); return s;
+  s = rimmed(bake(m, 92, 120, false)); CACHE.set(key, s); return s;
 }
 // ---------- مبانٍ محايدة أخرى: عمارة، متجر، حظيرة، طاحونة ----------
 const HST = {
