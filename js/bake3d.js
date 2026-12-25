@@ -40,8 +40,14 @@ function bake(m, w, h, ground = true) { // يعيد لوحة بنفس شكل spr
     const t = m.t[id[i]], zz = (z[i] - kx * X - kz * Y) / K, l = lit(X + kx * zz, Y + kz * zz, zz), dif = Math.max(0, t.n[0] * L[0] + t.n[1] * L[1] + t.n[2] * L[2]) * l, amb = .5 + t.n[2] * .16 + t.n[1] * .12 - t.n[0] * .06, ao = .8 + .2 * Math.min(1, zz / 9), k = Math.max(t.em, (amb + dif * .56) * ao);
     D[j] = Math.min(255, t.col[0] * k * (1 + dif * .04)); D[j + 1] = Math.min(255, t.col[1] * k); D[j + 2] = Math.min(255, t.col[2] * (k + (1 - dif) * .05)); D[j + 3] = 255;
   }
+  if (B3.ink) { // أسلوب الرسم اليدوي: خط داكن حيث تنفصل قطعة عن التي خلفها أو يتغير اللون، وألوان أشبع، وخشونة قماش خفيفة
+    const F = B3.ink, C = i => m.t[id[i]].col, dc = (a, b) => { const p = C(a), q = C(b); return Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]); };
+    for (let y = 1; y < Ht - 1; y++) for (let x = 1; x < Wd - 1; x++) { const i = y * Wd + x; if (id[i] < 0) continue; let e = 0; for (const j of [i - 1, i + 1, i - Wd, i + Wd]) { if (id[j] < 0) continue; const d = z[j] - z[i]; if (d > F) e = Math.max(e, .62); else if ((j === i + 1 || j === i + Wd) && dc(i, j) > 90) e = Math.max(e, .3); }
+      const t = i * 4, em = m.t[id[i]].em, n = em ? 1 : 1 + (((x * 73856093 ^ y * 19349663) >>> 3) % 17 - 8) * .0055, L = D[t] * .3 + D[t + 1] * .59 + D[t + 2] * .11, k = (1 - e) * n; for (let c = 0; c < 3; c++) { const v = (L + (D[t + c] - L) * 1.2 - 118) * 1.12 + 122; D[t + c] = Math.max(0, Math.min(255, v * k)); } }
+  }
   g.putImageData(im, 0, 0); cv.W = w; cv.H = h; return cv;
 }
+const inked = (f, k = 2.4) => { B3.ink = k; try { return f(); } finally { B3.ink = 0; } };
 
 // ---------- تصاميم المباني ----------
 const WAL = { us: '#cfc6ac', su: '#b3a994' };
@@ -109,7 +115,7 @@ const PART = {
 const PARTN = { tower: 32, sam: 32, radar: 24 };
 // خط داكن رفيع حول المجسم، ليطابق أسلوب الرسوم المحسّنة
 function rimmed(g) { const w = g.width / g.W * .42, s = mkc(g.width, g.height), c = s.getContext('2d'); s.W = g.W; s.H = g.H; for (let i = 0; i < 8; i++) c.drawImage(g, Math.cos(i * .7854) * w, Math.sin(i * .7854) * w); c.globalCompositeOperation = 'source-in'; c.fillStyle = '#1a2022'; c.fillRect(0, 0, s.width, s.height); c.globalCompositeOperation = 'source-over'; c.drawImage(g, 0, 0); return s; }
-function part3(k, f, col, a) { const n = PARTN[k], i = ((Math.round(a / 6.2832 * n) % n) + n) % n, key = `P3${k}${f}${col}${i}`; let s = CACHE.get(key); if (!s) { const m = new Mesh(); PART[k](m, f, col); m.spin(i / n * 6.2832); s = rimmed(bake(m, k === 'radar' ? 76 : 76, k === 'radar' ? 140 : 100, false)); CACHE.set(key, s); } return s; }
+function part3(k, f, col, a) { const n = PARTN[k], i = ((Math.round(a / 6.2832 * n) % n) + n) % n, key = `P3${k}${f}${col}${i}`; let s = CACHE.get(key); if (!s) { const m = new Mesh(); PART[k](m, f, col); m.spin(i / n * 6.2832); s = rimmed(inked(() => bake(m, k === 'radar' ? 76 : 76, k === 'radar' ? 140 : 100, false), 3.4)); CACHE.set(key, s); } return s; }
 function bld3(k, f, col) { const key = 'B3' + k + f + col; let s = CACHE.get(key); if (!s) { const m = new Mesh(), d = BLDS[k]; D3[k](m, f, col); const oil = k === 'oil', a = artOf(oil ? 'n_oil' : `${f}_${k}`), w = d.w * TILE + 60, h = d.h * TILE + 96; s = bake(m, w, h, a ? 2 : true); if (a) stamp(s, a, f, oil ? FACTIONS[f].colors[0] : col); CACHE.set(key, s); } return s; }
 // بيت من رسمة محسّنة: الظل من المجسم، والرسمة على قاعدته. لون السقف يتنوع، والثلج يغطيه، والنوافذ تضيء إن سكنه جنود
 const ROOF = [.72, .49, .6, .68, .32], ROOFC = [['#ffffff', '#b59a84', '#a9bcae', '#e2bd86'], ['#ffffff', '#c9d2d6', '#e6cdb4', '#d9d2b6'], ['#ffffff', '#cfd8dc', '#e8d2bf', '#d6d2ba'], ['#ffffff', '#c9a48c', '#b9c4cc', '#d8cdb0'], ['#ffffff', '#a99c98', '#c8b48a', '#b7c0c4']];
@@ -163,7 +169,7 @@ const FLY = {
     m.box(-53, -25, 18, 13, 50, 2, b); m.box(38, -5, 16.5, 7, 10, 3.4, '#27414d', .3); m.star(3, 30, 23.6, 5, '#ffffff'); m.star(3, -30, 23.6, 5, '#ffffff');
   } },
 };
-function fly3(k, f, col, a) { const F = FLY[k], n = F.n, i = ((Math.round(a / 6.2832 * n) % n) + n) % n, key = `F3${k}${f}${col}${i}`; let s = CACHE.get(key); if (!s) { const m = new Mesh(); F.make(m, f, col); m.spin(i / n * 6.2832); const q = B3.SS; B3.SS = 2.6; s = bake(m, F.w, F.h, false); B3.SS = q; CACHE.set(key, s); } return s; }
+function fly3(k, f, col, a) { const F = FLY[k], n = F.n, i = ((Math.round(a / 6.2832 * n) % n) + n) % n, key = `F3${k}${f}${col}${i}`; let s = CACHE.get(key); if (!s) { const m = new Mesh(); F.make(m, f, col); m.spin(i / n * 6.2832); const q = B3.SS; B3.SS = 2.6; s = inked(() => bake(m, F.w, F.h, false), 4); B3.SS = q; CACHE.set(key, s); } return s; }
 // ورشة التوسع والقاعدة المتقدمة
 D3.expand = (m, f, col) => { slab(m, 96, 64); const w = WAL[f]; m.box(-43, -27, 3, 34, 48, 15, w); m.box(-44, -28, 18, 36, 50, 2.2, col); m.win(-43, 21, 8, 34, 3, 6, 6); m.box(-8, -26, 2.9, 50, 48, .5, '#5a6264'); for (let i = 0; i < 6; i++) m.box(-6 + i * 8, 18, 3.4, 4, 3, .3, '#e2bf4a');
   for (const y of [-25, 15]) for (const x of [-6, 37]) m.box(x, y, 3, 4, 4, 32, '#d9a92f'); for (const y of [-25, 15]) m.box(-7, y, 34, 49, 4, 4, '#e2bf4a'); m.box(f === 'us' ? 14 : 20, -25, 38, 7, 44, 3.4, '#c8912a'); m.box(f === 'us' ? 15 : 21, -8, 24, 5, 6, 12, '#4b5558'); m.box(4, -14, 5, 27, 18, 8, f === 'us' ? '#8d937b' : '#66775a'); m.box(4, -14, 13, 10, 18, 5, col); if (f === 'us') m.cyl(-36, -20, 20, .8, 16, '#e4e8e2'); else m.lathe(-34, -18, [[20, 4], [36, 3]], '#8a8079', 16, '#262120'); };
@@ -179,7 +185,7 @@ function pump3(col, i) { // عارضة تتأرجح ورأس يهبط ويصعد
   for (const q of [-1, 1]) for (const d of [-1, 1]) m.face([[1 + d * 7, Y + q * 4, 5], [1 + d * 7 + 2, Y + q * 4, 5], [1.8, Y + q * 1.6, 31], [.2, Y + q * 1.6, 31]], '#7b8486', [0, q, .1]).face([[1 + d * 7, Y + q * 4, 5], [1 + d * 7 + 2, Y + q * 4, 5], [1.8, Y + q * 1.6, 31], [.2, Y + q * 1.6, 31]], '#5f686a', [d * .9, 0, .3]);
   b.box(-19, Y - 1.8, 30, 41, 3.6, 3.6, col); b.box(20, Y - 2.2, 23, 5.5, 4.4, 12, dark(col, .12)); b.box(24.6, Y - 2.2, 25, 2, 4.4, 8, col); b.box(-21, Y - 2.4, 29, 5, 4.8, 5.4, '#4b5254'); b.tilt(a, 1, 31); m.t.push(...b.t);
   w.box(-20, Y + 3, 11.4, 9, 2.6, 3.2, '#4b5254'); w.box(-24, Y + 2.6, 9.6, 7, 3.6, 7, '#c8503a'); w.tilt(-f, -14, 13); m.t.push(...w.t); m.box(-19, Y - 4, 5, 10, 7, 9, '#5c6567'); const hx = 1 + Math.cos(a) * 24, hz = 27 + Math.sin(a) * 24; m.box(hx - .5, Y - .5, 5, 1, 1, Math.max(3, hz - 7), '#d6dcd6');
-  s = rimmed(bake(m, 92, 120, false)); CACHE.set(key, s); return s;
+  s = rimmed(inked(() => bake(m, 92, 120, false), 3.4)); CACHE.set(key, s); return s;
 }
 // ---------- مبانٍ محايدة أخرى: عمارة، متجر، حظيرة، طاحونة ----------
 const HST = {
@@ -210,8 +216,10 @@ function manMesh(k, f, col, step, low, role, pose) {
   // الجذع والحقيبة
   m.box(-2.7, -4.3, 11.6 + b, 5.4, 8.6, 8, jac); m.box(-3.2, -3.8, 12.8 + b, 6.5, 7.6, 6.2, vest); m.box(-3.3, -4.5, 11.4 + b, 6.7, 9, 1.4, dark(vest, .45));
   if (eng) { for (const y of [-2.6, 1.6]) m.box(-3.4, y, 12.8 + b, 6.9, 1.1, 6.4, '#fff0a8', .35); m.box(-3.5, -4, 14.6 + b, 7, 8, 1, '#fff0a8', .35); } else { for (const y of [-3.2, -1, 1.2]) m.box(3.2, y, 13 + b, 1.2, 1.9, 2.4, lite(vest, .16)); m.box(-6.6, -3.1, 13 + b, 3.6, 6.2, 6.4, dark(vest, .12)); m.box(-6.9, -3.6, 18.6 + b, 3.6, 7.2, 1.9, lite(vest, .18)); }
+  if (!eng && !sap) { if (us) { m.limb(V(-5, -3.4, 21.4), V(-5, 3.4, 21.4), 1.25, 1.25, '#8f8258', 9); m.limb(V(-6.2, -2.6, 19), V(-7.2, -3, 29), .32, .16, '#22282b', 5); m.limb(V(-1.5, 4.6, 12.6), V(-1.5, 5.6, 9.2), 1.35, 1.2, '#57633f', 8); } else { m.limb(V(3, -3.6, 12.6), V(3, 3.4, 19), .62, .62, '#4a3423', 6); m.limb(V(-5, 0, 13.4), V(-5, 0, 20.6), 3, 3, '#7b6340', 10); for (const z of [14, 16, 18]) m.box(3.3, -.4, z + b, .7, .8, .8, '#e6c45a', .4); } m.box(3.1, -.8, 11.5 + b, .8, 1.6, 1.2, us ? '#c9ccb4' : '#e6c45a'); }
+  if (!low && !pose) for (const q of [-1, 1]) { const g = step * q; us && !eng && m.limb([2.4 + g * 2.4, q * 2.3, 7.6], [2.7 + g * 2.2, q * 2.3, 5.6], 1.5, 1.3, '#59634a', 8); m.box(g * 4.8 - 2.4, q * 2.4 - 1.7, 0, 5.6, 3.4, .9, '#14110f'); }
   for (const q of [-1, 1]) m.limb(V(0, q * 4.4, 18.9), V(.4, q * 6, 16.2), 2.5, 2.2, team); // كتفان بلون الفريق
-  const arm = (q, e, h) => m.limb(V(.2, q * 5.4, 17.2), e, 1.8, 1.6, jac).limb(e, h, 1.6, 1.3, jac).limb(h, [h[0] + .9, h[1], h[2] + .2], 1.4, 1.2, skin);
+  const arm = (q, e, h) => m.limb(V(.2, q * 5.4, 17.2), e, 1.8, 1.6, jac).limb(e, h, 1.6, 1.3, jac).limb(h, [h[0] + .9, h[1], h[2] + .2], 1.45, 1.25, us && !eng ? '#3f4636' : eng ? '#d9c08a' : skin);
   const tube = (c1, c2, up) => { const T = new Mesh(); T.pipe(-10, 4.4, 22 + b, 23, 2, c1, '#20262a'); T.pipe(-10.6, 4.4, 22 + b, 3, 2.7, c2, '#20262a'); T.pipe(3, 4.4, 22 + b, 1.6, 2.4, team); up ? T.pipe(12, 4.4, 22 + b, 4.5, 1.5, '#f2f5f2', '#e8482f') : T.pipe(11, 4.4, 22 + b, 4, 2.8, c2, '#20262a'); T.box(2, 3.6, 17.4 + b, 1.6, 1.6, 3, '#2b3132'); if (up) T.tilt(.5, -2, 21 + b); m.t.push(...T.t); arm(1, V(3, 6.6, 15.6), V(3, 4.8, up ? 19.5 : 18.2)); arm(-1, V(4.4, -4.6, 15.6), V(7, 1.4, up ? 21.5 : 19.4)); };
   if (O && O.dig) { const dn = O.dig === 1, a = dn ? [9.5, -1, 1.2] : [11, -4, 12.6], z = dn ? [1.6, .6, 16.4] : [.4, 4.6, 15.4], P = t => a.map((q, i) => q + (z[i] - q) * t); m.limb(a, z, .75, .75, '#9a7038'); m.box(a[0] - .6, a[1] - 2, a[2] - (dn ? 1.4 : .6), 4, 4, dn ? 2.6 : 1.1, '#aeb9bb'); if (!dn) m.dome(a[0] + 1.4, a[1], a[2] + .5, 2.1, '#6b5233', .8); arm(1, V(3, 6, 13.4), P(.86)); arm(-1, V(4.6, -5.4, 12.8), P(.5)); }
   else if (O && !O.kneel) { // السلاح على الأرض بجانبه
@@ -229,8 +237,8 @@ function manMesh(k, f, col, step, low, role, pose) {
   m.limb(V(.2, 0, 19.2), V(.4, 0, 21.4), 1.7, 1.6, skin); m.lathe(.4, 0, [[20.6 + b, 1.2], [21.6 + b, 2.6], [23.4 + b, 2.95], [25 + b, 2.4]], skin, 14); m.box(2.6, -1.9, 23 + b, .8, 1.2, 1, '#2a2420'); m.box(2.6, .7, 23 + b, .8, 1.2, 1, '#2a2420');
   if (eng) { const y = us ? '#ffd23c' : '#ff8b3a'; m.lathe(.3, 0, [[24 + b, 4.7], [24.7 + b, 4.6]], dark(y, .12), 18); m.dome(0, 0, 24.5 + b, 3.9, y); m.box(-3.6, -.7, 27.4 + b, 7, 1.4, 1.4, lite(y, .35)); }
   else if (sap) { const h = us ? '#454d44' : '#46503a'; m.lathe(0, 0, [[22 + b, 3.7], [24 + b, 3.9]], h, 16, false); m.dome(0, 0, 24 + b, 3.9, h); m.box(1.6, -3, 23.6 + b, 2.6, 6, 1.9, '#ffb040', .6); m.lathe(0, 0, [[24.6 + b, 4.05], [25.8 + b, 3.8]], '#d9482f', 16, false); }
-  else if (us) { const h = '#83935a'; m.lathe(.2, 0, [[23.6 + b, 4.7], [24.4 + b, 4.4]], dark(h, .18), 18); m.dome(0, 0, 24.2 + b, 4.1, h); m.lathe(0, 0, [[24.6 + b, 4.25], [25.7 + b, 4.05]], team, 18, false); m.box(1.2, -2, 27 + b, 1.8, 4, 1, '#3a4140'); }
-  else { const h = '#6f5236'; m.lathe(0, 0, [[23.6 + b, 3.7], [26.8 + b, 4.1], [28 + b, 3.2]], h, 14, lite(h, .12)); m.box(2.4, -2.6, 24 + b, 2.2, 5.2, 3, lite(h, .3)); m.box(4.3, -1.1, 24.6 + b, .6, 2.2, 2, team, .4); for (const q of [-1, 1]) m.box(-1.6, q > 0 ? 2.6 : -4, 20.6 + b, 3, 1.4, 4, dark(h, .1)); }
+  else if (us) { const h = '#83935a'; m.lathe(.2, 0, [[23.6 + b, 4.7], [24.4 + b, 4.4]], dark(h, .18), 18); m.dome(0, 0, 24.2 + b, 4.1, h); m.lathe(0, 0, [[24.6 + b, 4.25], [25.7 + b, 4.05]], team, 18, false); m.lathe(0, 0, [[25.9 + b, 4.05], [26.7 + b, 3.75]], '#23282a', 18, false); m.box(2.7, -2.3, 25.7 + b, 1.5, 4.6, 1.9, '#1b2124'); m.box(4.1, -1.9, 26 + b, .25, 1.6, 1.3, '#8fd4ee', .75); m.box(4.1, .3, 26 + b, .25, 1.6, 1.3, '#8fd4ee', .75); }
+  else { const h = '#6f5236'; m.lathe(0, 0, [[23.6 + b, 3.7], [26.8 + b, 4.1], [28 + b, 3.2]], h, 14, lite(h, .12)); m.box(2.4, -2.6, 24 + b, 2.2, 5.2, 3, lite(h, .3)); m.box(4.3, -1.1, 24.6 + b, .6, 2.2, 2, team, .4); m.box(4.75, -.4, 25.2 + b, .3, .8, .8, '#ffd65a', .9); for (const q of [-1, 1]) m.box(-1.6, q > 0 ? 2.6 : -4, 20.6 + b, 3, 1.4, 4, dark(h, .1)); }
   if (O && O.open) m.box(2.5, -1, 20.9 + b, 1, 2, 1.7, '#5a1f1c'); }
   if (O && O.yaw) HD.spin(O.yaw); if (O && O.back) HD.tilt(O.back, 0, 20 + b); N.t.push(...HD.t);
   return m;
@@ -239,10 +247,10 @@ let manB = 0; const MANS = { eng: 1.28, sapper: 1.28 };
 function man3(k, f, col, d, fr, low, role, pose) { // صورة جندي جاهزة، نقطة أصلها بين القدمين
   const st = low || pose ? 0 : [0, 1, 0, -1][fr], ro = k === 'at' || k === 'aa' ? role ? 1 : 0 : 0, id = (d, st, p) => `M${k}${f}${col}${d}_${st}${low ? 1 : 0}${ro}${p || ''}`, key = id(d, st, pose); let s = CACHE.get(key); if (s) return s;
   if (manB > 0) { const alt = CACHE.get(id(d, 0)) || CACHE.get(id((d + 1) % 8, 0)) || CACHE.get(id((d + 7) % 8, 0)); if (alt) return alt; } manB++; // لا نبني أكثر من صورة في الإطار الواحد
-  const m = manMesh(k, f, col, st, low, ro, pose), z = MANS[k] || 1.14; for (const t of m.t) for (const p of ['a', 'b', 'c']) t[p] = t[p].map(v => v * z); m.spin(d * .7854); const W = 62, H = 82, o = [B3.kx, B3.kz, B3.SS]; B3.kx = .05; B3.kz = .84; B3.SS = 3; let g; try { g = bake(m, W, H, false); } finally { [B3.kx, B3.kz, B3.SS] = o; }
+  const m = manMesh(k, f, col, st, low, ro, pose), z = MANS[k] || 1.14; for (const t of m.t) for (const p of ['a', 'b', 'c']) t[p] = t[p].map(v => v * z); m.spin(d * .7854); const W = 66, H = 104, o = [B3.kx, B3.kz, B3.SS]; B3.kx = .05; B3.kz = .84; B3.SS = 4; let g; try { g = inked(() => bake(m, W, H, false), 2.2); } finally { [B3.kx, B3.kz, B3.SS] = o; }
   const w = g.width, D = g.getContext('2d').getImageData(0, 0, w, g.height).data; let x0 = w, x1 = 0, y0 = g.height, y1 = 0; for (let i = 3, n = 0; i < D.length; i += 4, n++) if (D[i]) { const x = n % w, y = n / w | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } x0 -= 4; y0 -= 4; x1 += 5; y1 += 5;
   // حدّ داكن رفيع يفصل الجندي عن الأرض
-  s = mkc(x1 - x0, y1 - y0); const c = s.getContext('2d'); for (let i = 0; i < 10; i++) { const a = i * .6283; c.drawImage(g, Math.cos(a) * 2.1 - x0, Math.sin(a) * 2.1 - y0); } c.globalCompositeOperation = 'source-in'; c.fillStyle = '#141b1d'; c.fillRect(0, 0, s.width, s.height); c.globalCompositeOperation = 'source-over'; c.drawImage(g, -x0, -y0); s.W = s.width / 3; s.H = s.height / 3; s.ox = x0 / 3 - W / 2; s.oy = y0 / 3 - H / 2; CACHE.set(key, s); return s;
+  s = mkc(x1 - x0, y1 - y0); const c = s.getContext('2d'); for (let i = 0; i < 10; i++) { const a = i * .6283; c.drawImage(g, Math.cos(a) * 2.5 - x0, Math.sin(a) * 2.5 - y0); } c.globalCompositeOperation = 'source-in'; c.fillStyle = '#141b1d'; c.fillRect(0, 0, s.width, s.height); c.globalCompositeOperation = 'source-over'; c.drawImage(g, -x0, -y0); s.W = s.width / 4; s.H = s.height / 4; s.ox = x0 / 4 - W / 2; s.oy = y0 / 4 - H / 2; CACHE.set(key, s); return s;
 }
 const putMan = (c, s, x, y, br = 1) => c.drawImage(s, x + s.ox, y + s.oy * br, s.W, s.H * br);
 // ماذا يفعل الجندي حين لا أوامر ولا خطر. مظهر فقط، لا يمس المحاكاة: كل جندي بتوقيته، ومن طال انتظاره يجلس وينعس
