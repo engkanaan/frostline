@@ -19,6 +19,7 @@ input,select{background:#0f171b;border:1px solid var(--line)}
 progress{width:100%;height:12px;accent-color:var(--go);margin:14px 0 4px}
 ul{list-style:none;padding:0;margin:14px 0 0}li{display:grid;grid-template-columns:96px 1fr 60px auto;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid #26343a}
 li span:first-child,li i{color:var(--mut);font-style:normal;font-size:15px}li button{min-height:38px;padding:2px 12px;font-size:15px}
+#lib{margin-top:18px;background:#1c282e;border-radius:8px;padding:14px 16px}#libNote{color:var(--mut);flex:1 1 260px}#lib li{grid-template-columns:1fr auto auto}#lib li b{display:block}#lib li.on{background:#2c3b42;border-radius:6px;padding-inline:10px}#lib li small{color:var(--mut);font-size:14px}#bMore{margin-top:12px}
 @media(max-width:560px){.who{grid-template-columns:1fr auto}.who b{grid-column:1/-1}li{grid-template-columns:1fr auto auto}li span:first-child{display:none}}
 </style></head><body><main>
 <h1>أصوات خط الصقيع</h1><p>هنا تصنع صوت ليلى وأصوات الجنود وتجرّبها. كل شيء يعمل على جهازك، والملفات تُحفظ في مجلد voice داخل اللعبة.</p>
@@ -26,6 +27,7 @@ li span:first-child,li i{color:var(--mut);font-style:normal;font-size:15px}li bu
 <section><h2>المفتاح</h2><p id="keyHelp">ألصق المفتاح هنا. لا يُحفظ في أي ملف، ويُنسى حين تغلق النافذة السوداء.</p>
 <form class="row" id="fKey"><input id="key" type="password" autocomplete="off" spellcheck="false" aria-label="مفتاح ElevenLabs" placeholder="ElevenLabs API key"><button class="main" id="bKey">اعرض الأصوات</button></form></section>
 <section id="pick" hidden><h2>اختر الأصوات</h2><p>زر «اسمع» يولّد جملة قصيرة بالعربية، وتستهلك نحو 30 حرفًا من رصيدك.</p><div id="whos"></div>
+<div id="lib"><div class="row"><button id="bLib">ابحث عن صوت نسائي عربي لليلى</button><span id="libNote" role="status"></span></div><ul id="libList"></ul><button id="bMore" hidden>المزيد من الأصوات</button></div>
 <div class="row" style="margin-top:20px"><button class="main" id="bGo">ولّد الأصوات</button><button id="bStop" hidden>توقف</button><span id="need" style="color:var(--mut)"></span></div>
 <div id="prog" hidden><progress id="bar" max="1" value="0"></progress><p id="now" role="status"></p></div></section>
 <section id="all" hidden><h2>العبارات</h2><p>اسمع كل عبارة، وأعد توليد ما لا يعجبك. لنقل الأصوات إلى GitHub ارفع مجلد voice من مجلد اللعبة.</p><ul id="list"></ul></section>
@@ -44,14 +46,24 @@ function voices() {
     const d = document.createElement('div'); d.className = 'who'; const b = document.createElement('b'), s = document.createElement('select'), t = document.createElement('button'); b.textContent = WHO[w]; s.setAttribute('aria-label', WHO[w]); t.textContent = 'اسمع';
     const sex = w === 'lady' ? 'female' : 'male', L = [...V.filter(v => v.sex === sex), ...V.filter(v => v.sex !== sex)], was = S.jobs.filter(j => j.who === w).map(j => S.made[j.k]).find(Boolean);
     if (w !== 'lady') s.append(new Option('بدون أصوات', '')); for (const v of L) s.append(new Option([v.name, v.ar ? 'عربي' : '', v.sex === 'female' ? 'أنثى' : v.sex === 'male' ? 'ذكر' : '', v.note].filter(Boolean).join(' - '), v.id));
-    const m = L.filter(v => v.sex === sex); s.value = L.some(v => v.id === was) ? was : (m[w === 'su' ? 1 : 0] || m[0] || L[0]).id; pick[w] = s.value; t.disabled = !s.value; s.onchange = () => { pick[w] = s.value; t.disabled = !s.value; paint(); };
+    const m = L.filter(v => v.sex === sex); s.value = L.some(v => v.id === pick[w]) || pick[w] === '' ? pick[w] : L.some(v => v.id === was) ? was : (m[w === 'su' ? 1 : 0] || m[0] || L[0]).id; pick[w] = s.value; t.disabled = !s.value; s.onchange = () => { pick[w] = s.value; t.disabled = !s.value; paint(); };
     t.onclick = async () => { t.disabled = true; t.textContent = '...'; err(); try { play(URL.createObjectURL(await api('sample', { id: s.value, who: w }))); } catch (e) { err(e.message); } t.textContent = 'اسمع'; t.disabled = !s.value; }; d.append(b, s, t); return d;
   })); paint();
 }
-$('fKey').onsubmit = async e => { e.preventDefault(); err(); $('bKey').disabled = true; $('bKey').textContent = 'لحظة...'; try { V = (await api('voices', { key: $('key').value })).voices; $('key').value = ''; $('keyHelp').textContent = 'المفتاح مقبول.'; voices(); } catch (x) { err(x.message); } $('bKey').disabled = false; $('bKey').textContent = 'اعرض الأصوات'; };
+$('fKey').onsubmit = async e => { e.preventDefault(); err(); $('bKey').disabled = true; $('bKey').textContent = 'لحظة...'; try { V = (await api('voices', { key: $('key').value })).voices; $('key').value = ''; $('keyHelp').textContent = 'المفتاح مقبول.'; voices(); if (!arab()) await library(); } catch (x) { err(x.message); } $('bKey').disabled = false; $('bKey').textContent = 'اعرض الأصوات'; };
+// مكتبة الأصوات النسائية العربية
+let page = 0; const arab = () => V.some(v => v.ar && v.sex === 'female');
+async function library(next) {
+  page = next ? page + 1 : 0; $('bLib').disabled = $('bMore').disabled = true; $('libNote').textContent = 'جارٍ البحث...'; err();
+  try { const d = await api('library', { page }); if (!next) $('libList').replaceChildren(); $('bMore').hidden = !d.more; $('libNote').textContent = d.voices.length || next ? 'سماع العينة هنا مجاني. «اختر» يضيف الصوت إلى حسابك.' : 'لم تُرجع المكتبة أصواتًا نسائية عربية.';
+    $('libList').append(...d.voices.map(v => { const li = document.createElement('li'), t = document.createElement('div'), n = document.createElement('b'), m = document.createElement('small'), h = document.createElement('button'), c = document.createElement('button'); n.dir = m.dir = 'auto'; n.textContent = v.name; m.textContent = v.note + (v.free ? '' : ' - للاشتراك المدفوع فقط'); t.append(n, m); h.textContent = 'اسمع العينة'; h.setAttribute('aria-label', 'اسمع عينة ' + v.name); h.disabled = !v.preview; h.onclick = () => play(v.preview); c.textContent = 'اختر'; c.setAttribute('aria-label', 'اختر ' + v.name); c.className = 'main';
+      c.onclick = async () => { c.disabled = true; c.textContent = '...'; err(); try { const have = V.find(q => q.id === v.id), id = have ? v.id : (await api('add', v)).id; if (!have) { V = (await api('voices')).voices; if (!V.some(q => q.id === id)) V.unshift({ id, name: v.name, sex: 'female', ar: true, note: v.note }); } pick.lady = id; voices(); for (const q of $('libList').children) q.classList.toggle('on', q === li); $('libNote').textContent = `اخترت ${v.name}. جرّبه بزر «اسمع» بجانب صوت ليلى، ثم اضغط «ولّد الأصوات».`; $('whos').scrollIntoView({ block: 'center' }); } catch (e) { err(e.message); } c.textContent = 'اختر'; c.disabled = false; }; li.append(t, h, c); return li; }));
+  } catch (e) { err(e.message); $('libNote').textContent = ''; } $('bLib').disabled = $('bMore').disabled = false;
+}
+$('bLib').onclick = () => library(); $('bMore').onclick = () => library(true);
 $('bStop').onclick = () => { stop = true; $('bStop').disabled = true; };
-$('bGo').onclick = async () => { const L = todo(); busy = true; stop = false; $('bStop').disabled = false; err(); $('prog').hidden = false; $('whos').inert = true; paint(); let n = 0, bad = '';
+$('bGo').onclick = async () => { const L = todo(); busy = true; stop = false; $('bStop').disabled = false; err(); $('prog').hidden = false; $('whos').inert = $('lib').inert = true; paint(); let n = 0, bad = '';
   for (const j of L) { if (stop) break; $('now').textContent = `${n + 1} من ${L.length}: ${j.text}`; try { await api('make', { k: j.k, id: pick[j.who] }); S.made[j.k] = pick[j.who]; stamp++; } catch (e) { bad = e.message; break; } $('bar').value = ++n / L.length; if (n % 4 === 0) paint(); }
-  busy = false; $('whos').inert = false; paint(); if (bad) err(bad); $('now').textContent = bad ? `توقفت بعد ${n} من ${L.length}. ما وُلّد محفوظ، وزر «ولّد الأصوات» يكمل الباقي.` : stop ? `أوقفتها بعد ${n} من ${L.length}. يمكنك الإكمال متى شئت.` : 'انتهى. افتح index.html في مجلد اللعبة وستسمع الأصوات الجديدة.'; };
+  busy = false; $('whos').inert = $('lib').inert = false; paint(); if (bad) err(bad); $('now').textContent = bad ? `توقفت بعد ${n} من ${L.length}. ما وُلّد محفوظ، وزر «ولّد الأصوات» يكمل الباقي.` : stop ? `أوقفتها بعد ${n} من ${L.length}. يمكنك الإكمال متى شئت.` : 'انتهى. افتح index.html في مجلد اللعبة وستسمع الأصوات الجديدة.'; };
 api('state').then(s => { S = s; paint(); if (s.key) $('fKey').requestSubmit(); }).catch(e => err(e.message));
 </script></body></html>

@@ -20,6 +20,7 @@ await mkdir(out, { recursive: true });
 const log = path.join(out, 'made.json'), has = f => access(f).then(() => true, () => false), made = JSON.parse(await readFile(log, 'utf8').catch(() => '{}'));
 for (const k of Object.keys(made)) if (!jobs.some(j => j.k === k) || !await has(path.join(out, k + '.mp3'))) delete made[k];
 const record = async () => { await writeFile(log, JSON.stringify(made, null, 1)); await writeFile(path.join(out, 'clips.js'), '// كتبته الأداة tools/make_voice.mjs\nObject.assign(CLIPS, ' + JSON.stringify(Object.fromEntries(Object.keys(made).map(k => [k, k + '.mp3'])), null, 1) + ');\n'); };
+if (Object.keys(made).length) await record(); // يعيد القائمة إن استُبدل clips.js بنسخة فارغة عند تحديث اللعبة
 
 // ---------- ElevenLabs ----------
 let key = process.env.ELEVENLABS_API_KEY || ''; const clean = k => String(k || '').replace(/[\s"'\u200e\u200f\ufeff]/g, '');
@@ -44,6 +45,15 @@ const api = {
     const { voices = [] } = await (await call('/v1/voices')).json(), ar = v => [v.name, v.description, ...Object.values(v.labels || {})].some(x => /arab|^ar(-|$)/i.test(String(x || '')));
     if (!voices.length) throw new Bad('لا توجد أصوات في حسابك. أضف صوتًا من موقع ElevenLabs ثم أعد المحاولة.', 'none');
     return { voices: voices.map(v => ({ id: v.voice_id, name: v.name, sex: v.labels?.gender || '', ar: ar(v), note: [v.labels?.accent, v.labels?.age, v.labels?.descriptive || v.labels?.description].filter(Boolean).join('، ') })).sort((a, b) => b.ar - a.ar) };
+  },
+  // أصوات نسائية عربية من مكتبة ElevenLabs العامة. سماع العينة لا يستهلك رصيدًا
+  async library(d) {
+    const { voices = [], has_more } = await (await call(`/v1/shared-voices?gender=female&language=ar&sort=cloned_by_count&page_size=20&page=${Math.max(0, d.page | 0)}`)).json(), url = u => /^https:\/\//.test(u || '') ? u : '';
+    return { more: !!has_more, voices: voices.map(v => ({ owner: v.public_owner_id, id: v.voice_id, name: v.name, free: v.free_users_allowed !== false, note: [v.accent, v.age, v.descriptive].filter(Boolean).join('، '), preview: url((v.verified_languages || []).find(l => /^ar/i.test(l.language || '') && l.preview_url)?.preview_url) || url(v.preview_url) })) };
+  },
+  async add(d) {
+    try { const j = await (await call(`/v1/voices/add/${encodeURIComponent(d.owner)}/${encodeURIComponent(d.id)}`, { method: 'POST', body: JSON.stringify({ new_name: String(d.name).slice(0, 80) }) })).json(); return { id: j.voice_id || String(d.id) }; }
+    catch (e) { if (e.code === 'key') throw new Bad('المفتاح لا يملك صلاحية إضافة الأصوات. من موقع ElevenLabs اجعل صلاحية Voices في المفتاح Write، أو أضف الصوت من صفحة Voice Library ثم اضغط «اعرض الأصوات».', 'key'); throw e; }
   },
   async sample(d) { return speak(String(d.id), d.who === 'lady' ? 'أنا ليلى، المباني تتعرض للهجوم!' : 'احتموا! نحتاج إسنادًا!', d.who !== 'lady'); },
   async make(d) { const j = jobs.find(j => j.k === d.k); if (!j) throw new Bad('عبارة غير معروفة', 'other'); await writeFile(path.join(out, j.k + '.mp3'), await speak(String(d.id), j.who === 'lady' ? j.text + '.' : j.text, j.who !== 'lady')); made[j.k] = String(d.id); await record(); return { ok: 1 }; },
