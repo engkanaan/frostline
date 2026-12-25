@@ -25,10 +25,16 @@ const UNITS = {
   miner: { cat: 'veh', arm: 'light', cost: 350, time: 11, hp: 380, speed: 64, range: 0, dmg: 0, cd: 1, mine: 26, cap: 160, sight: 5, r: 16, need: 'smelter' },
   // المهندس: ثمنه ثابت في الجيشين (flat)، يُصلح بيده، وداخل العربة الخفيفة أو البيت يُصلح ما حوله
   eng: { cat: 'inf', arm: 'inf', cost: 400, flat: 1, time: 9, hp: 70, speed: 50, range: 1.4, dmg: 0, cd: 1, heal: 14, sight: 6, r: 10, need: 'barracks' },
+  // خبير المتفجرات: يفجّر الجسور
+  sapper: { cat: 'inf', arm: 'inf', cost: 250, time: 9, hp: 95, speed: 52, range: 4, dmg: 8, cd: .45, w: 'bullet', sight: 7, r: 11, need: 'barracks' },
+  // مركبة القيادة: تُنشر على أرض منبسطة فتصير قاعدة متقدمة
+  mcu: { cat: 'veh', arm: 'heavy', cost: 2000, time: 30, hp: 800, speed: 40, range: 0, dmg: 0, cd: 1, deploy: 'fob', sight: 7, r: 19, need: 'expand' },
+  // مروحية النقل: بلا سلاح. المشاة مكان واحد والعربة الخفيفة 3
+  hauler: { cat: 'air', arm: 'air', cost: 700, time: 14, hp: 430, speed: 118, turn: .09, range: 0, dmg: 0, cd: 1, haul: 1, seat: 6, sight: 8, r: 22, need: 'helipad' },
   // العربة الخفيفة: مقعد واحد (seat) لفرقة مشاة أو مهندس
-  caru: { cat: 'veh', fac: 'us', arm: 'light', cost: 320, time: 8, hp: 180, speed: 100, range: 7.5, dmg: 13, cd: .28, w: 'aagun', seat: 1, sight: 8, r: 13, need: 'factory' },
-  cars: { cat: 'veh', fac: 'su', arm: 'light', cost: 320, time: 8, hp: 180, speed: 100, range: 5.6, dmg: 9, cd: .22, w: 'bullet', seat: 1, sight: 8, r: 13, need: 'factory' },
-  scout: { cat: 'veh', arm: 'light', cost: 280, time: 8, hp: 200, speed: 108, range: 5.5, dmg: 10, cd: .3, w: 'bullet', sight: 10, r: 13, need: 'factory' },
+  caru: { cat: 'veh', size: 3, fac: 'us', arm: 'light', cost: 320, time: 8, hp: 180, speed: 100, range: 7.5, dmg: 13, cd: .28, w: 'aagun', seat: 1, sight: 8, r: 13, need: 'factory' },
+  cars: { cat: 'veh', size: 3, fac: 'su', arm: 'light', cost: 320, time: 8, hp: 180, speed: 100, range: 5.6, dmg: 9, cd: .22, w: 'bullet', seat: 1, sight: 8, r: 13, need: 'factory' },
+  scout: { cat: 'veh', size: 3, arm: 'light', cost: 280, time: 8, hp: 200, speed: 108, range: 5.5, dmg: 10, cd: .3, w: 'bullet', sight: 10, r: 13, need: 'factory' },
   tank: { cat: 'veh', tab: 'tnk', arm: 'heavy', cost: 600, time: 14, hp: 480, speed: 62, range: 6, dmg: 50, cd: 1.7, w: 'shell', sight: 7, r: 16, need: 'factory' },
   // دبابات خاصة بكل جيش: fac الجيش، tech المبنى الذي يفتحها
   lynx: { cat: 'veh', tab: 'tnk', fac: 'us', arm: 'light', cost: 440, time: 10, hp: 290, speed: 90, range: 5.8, dmg: 21, cd: 1.1, w: 'shell', smoke: 1, sight: 8, r: 14, need: 'factory', tech: 'radar' },
@@ -43,7 +49,7 @@ const UNITS = {
   // طائرات: تنطلق من القاعدة الجوية وتعود للتزود، ammo عدد الطلقات
   fighter: { cat: 'air', plane: 1, guard: 1, arm: 'air', cost: 900, time: 18, hp: 260, speed: 235, range: 6.5, dmg: 44, cd: .7, w: 'aam', ammo: 6, sight: 9, r: 17, need: 'airfield' },
   bomber: { cat: 'air', plane: 1, arm: 'air', cost: 1200, time: 22, hp: 400, speed: 185, range: 1, dmg: 125, cd: .17, w: 'blast', splash: 1.7, ammo: 4, sight: 8, r: 20, need: 'airfield' },
-  airship: { cat: 'air', fac: 'su', arm: 'air', cost: 1500, time: 30, hp: 900, speed: 36, turn: .022, range: 1.3, dmg: 150, cd: 1.7, w: 'blast', bomb: 1, splash: 1.7, sight: 8, r: 34, need: 'airfield', tech: 'lab' },
+  airship: { cat: 'air', fac: 'su', arm: 'air', cost: 1500, time: 30, hp: 1450, speed: 36, turn: .022, range: 1.3, dmg: 130, cd: 1.7, w: 'blast', bomb: 1, splash: 1.7, sight: 8, r: 34, need: 'airfield', tech: 'lab' },
   cargo: { cat: 'air', fac: 'us', cargo: 1, arm: 'air', cost: 1000, time: 1, hp: 430, speed: 180, range: 0, dmg: 0, cd: 1, sight: 7, r: 26, need: 'none' }, // طائرة الإنزال، لا تُشترى
 };
 
@@ -61,6 +67,8 @@ const BLDS = {
   helipad: { w: 2, h: 2, use: 25, cost: 1000, time: 18, hp: 900, sight: 6, tech: 'radar' },
   airfield: { w: 3, h: 2, use: 30, cost: 1100, time: 20, hp: 1000, sight: 7, tech: 'radar' },
   lab: { w: 2, h: 2, use: 40, cost: 1200, time: 20, hp: 800, sight: 6, tech: 'radar' },
+  expand: { w: 3, h: 2, use: 20, cost: 900, time: 16, hp: 1000, sight: 6, tech: 'factory' },
+  fob: { w: 3, h: 3, sup: 30, cost: 2000, time: 6, hp: 2600, sight: 9, hidden: 1 },
   house: { w: 2, h: 2, cost: 0, time: 1, hp: 1000, sight: 8, neutral: 1 },
 };
 
@@ -70,23 +78,24 @@ const FACTIONS = {
     speed: 1.1, range: 1.08, hp: 1, infCost: 1, vehCost: 1, tnkCost: 1, tnkSpeed: 1.1, tnkHp: 1, infHp: 1, infDmg: 1, dig: true,
     bn: { power: 'محطة توربينات' },
     colors: ['#2f7cc4', '#8a63d2', '#2fa88a', '#d8c04a'],
-    units: { rifle: 'فرقة رماة', at: 'فريق مضاد للدروع', aa: 'فريق دفاع جوي', eng: 'مهندس', caru: 'عربة إسناد خفيفة', cargo: 'طائرة إنزال', miner: 'عربة تعدين', scout: 'عربة استطلاع', tank: 'دبابة مناورة', lynx: 'دبابة خفيفة', sniper: 'دبابة قنص', guided: 'دبابة صواريخ موجهة', repair: 'عربة صيانة', arty: 'مدفع ذاتي الحركة', heli: 'مروحية هجومية', fighter: 'مقاتلة اعتراض', bomber: 'قاذفة سريعة' },
+    units: { rifle: 'فرقة رماة', at: 'فريق مضاد للدروع', aa: 'فريق دفاع جوي', eng: 'مهندس', sapper: 'خبير متفجرات', mcu: 'قافلة قيادة', hauler: 'مروحية نقل', caru: 'عربة إسناد خفيفة', cargo: 'طائرة إنزال', miner: 'عربة تعدين', scout: 'عربة استطلاع', tank: 'دبابة مناورة', lynx: 'دبابة خفيفة', sniper: 'دبابة قنص', guided: 'دبابة صواريخ موجهة', repair: 'عربة صيانة', arty: 'مدفع ذاتي الحركة', heli: 'مروحية هجومية', fighter: 'مقاتلة اعتراض', bomber: 'قاذفة سريعة' },
   },
   su: {
     name: 'السوفييت', short: 'سوفييتي', trait: 'دبابات أثقل وأبطأ وأغلى، وجندي أضعف وأرخص',
     speed: .95, range: 1, hp: 1.15, infCost: .8, vehCost: 1.05, tnkCost: 1.15, tnkSpeed: .84, tnkHp: 1.36, infHp: .85, infDmg: .85, dig: false,
     bn: { power: 'محطة حرارية' },
     colors: ['#cf3f31', '#dd8a2c', '#a83a6b', '#8c5a3c'],
-    units: { rifle: 'فرقة مجندين', at: 'فريق قاذفات', aa: 'فريق صواريخ جوية', eng: 'مهندس', cars: 'ناقلة خفيفة', airship: 'منطاد القصف', miner: 'قلّابة مناجم', scout: 'سيارة مدرعة', tank: 'دبابة ثقيلة', react: 'دبابة درع تفاعلي', quad: 'دبابة مدافع رشاشة', siege: 'دبابة حصار', repair: 'عربة ورشة', arty: 'راجمة صواريخ', heli: 'مروحية مدرعة', fighter: 'مقاتلة جبهة', bomber: 'قاذفة ثقيلة' },
+    units: { rifle: 'فرقة مجندين', at: 'فريق قاذفات', aa: 'فريق صواريخ جوية', eng: 'مهندس', sapper: 'خبير تفجير', mcu: 'مجنزرة قيادة', hauler: 'مروحية شحن', cars: 'ناقلة خفيفة', airship: 'منطاد القصف', miner: 'قلّابة مناجم', scout: 'سيارة مدرعة', tank: 'دبابة ثقيلة', react: 'دبابة درع تفاعلي', quad: 'دبابة مدافع رشاشة', siege: 'دبابة حصار', repair: 'عربة ورشة', arty: 'راجمة صواريخ', heli: 'مروحية مدرعة', fighter: 'مقاتلة جبهة', bomber: 'قاذفة ثقيلة' },
   },
 };
 
 const POWER = { build: .4, make: .5, tower: .5 }; // السرعة عند عجز الطاقة
-const BNAMES = { power: 'محطة طاقة', hq: 'مقر القيادة', depot: 'مستودع إمداد', barracks: 'ثكنة', smelter: 'مصهر معادن', house: 'بيت', factory: 'مصنع مركبات', tower: 'برج دفاع', sam: 'بطارية دفاع جوي', airfield: 'قاعدة جوية', radar: 'محطة رادار', lab: 'مركز أبحاث', helipad: 'مهبط مروحيات' };
+const BNAMES = { power: 'محطة طاقة', hq: 'مقر القيادة', depot: 'مستودع إمداد', barracks: 'ثكنة', smelter: 'مصهر معادن', house: 'بيت', factory: 'مصنع مركبات', tower: 'برج دفاع', sam: 'بطارية دفاع جوي', airfield: 'قاعدة جوية', expand: 'ورشة توسّع', fob: 'قاعدة متقدمة', radar: 'محطة رادار', lab: 'مركز أبحاث', helipad: 'مهبط مروحيات' };
 
 const bname = (k, fac) => (fac && FACTIONS[fac].bn[k]) || BNAMES[k];
 const DESC = {
-  eng: 'يُصلح مجانًا بيده، وداخل العربة الخفيفة يُصلح المركبات القريبة', caru: 'رشاش يطلق على الطيران تلقائيًا، ومقعد لفرقة أو مهندس', cars: 'رشاش ضد المشاة، ومقعد لفرقة أو مهندس',
+  eng: 'يدخل المبنى المتضرر فيُصلحه في الحال، ويُصلح الجسور، ومن العربة الخفيفة يُصلح المركبات', sapper: 'يفجّر الجسور من مربع الضفة، ومعه رشاش قصير', mcu: 'انشرها على أرض منبسطة لتصير قاعدة متقدمة تبني حولها', hauler: 'بلا سلاح، تحمل 6 فرق، أو عربة خفيفة و3 فرق',
+  expand: 'تنتج مركبة قيادة تؤسس قاعدة جديدة', fob: 'مقر إضافي: تبني حوله، ولا تُهزم ما دام قائمًا', caru: 'رشاش يطلق على الطيران تلقائيًا، ومقعد لفرقة أو مهندس', cars: 'رشاش ضد المشاة، ومقعد لفرقة أو مهندس',
   airship: 'بطيء وشديد التحمّل، يلقي قنابل تقليدية ثقيلة تحته', cargo: 'تنزل المظليين ثم تغادر',
   power: 'تغذي المباني، ومن دونها تتوقف المضادات ويبطؤ البناء',
   rifle: 'فعّالة ضد المشاة وتحتل نقاط الإمداد', at: 'ضد الدروع، ويصيب المروحيات بضرر أقل', aa: 'صواريخ محمولة ضد الطائرات والمروحيات فقط', miner: 'تجمع المعادن وتعيدها إلى المصهر وحدها',
@@ -109,7 +118,8 @@ const SIZES = { s: 'صغيرة', m: 'متوسطة', l: 'كبيرة' };
 const RANK = { need: [1.5, 4, 8], dmg: [1, 1.25, 1.55, 2], hp: [1, 1.15, 1.3, 1.5], cd: [1, 1, 1.12, 1.3], range: [1, 1, 1.05, 1.1], name: ['', 'مدرّبة', 'خبيرة', 'نخبة'] };
 // الإنزال المظلي: للأمريكيين، يتطلب رادارًا وقاعدة جوية. كل رادار أو قاعدة إضافية يقصّر الانتظار
 const DROP = { base: 240, radar: 35, field: 45, min: 90, team: ['rifle', 'rifle', 'at', 'rifle', 'aa', 'rifle'], fall: 3.2 };
-const INCOME = { hq: 8, depot: 4, point: 4 };
+const BRIDGE = { plant: 3, fuse: 4, mend: 6, dmg: 900 }; // ثواني الزرع والفتيل والإصلاح
+const INCOME = { fob: 4, hq: 8, depot: 4, point: 4 };
 const CAP = { base: 20, depot: 10, max: 60 };
 // الخصم يلعب بقواعد اللاعب نفسها: موارد البداية والأسعار والدخل وزمن الإنتاج. الصعوبة في السلوك فقط:
 // think سرعة القرار، first أول هجوم، gap الفاصل بين الهجمات، stay مدة بقاء الموجة،
@@ -120,4 +130,4 @@ const LEVELS = {
   hard: { name: 'صعب', think: .8, first: 160, gap: 65, stay: 200, wave: 9, max: 28, army: 60, reach: 9, ships: 2 },
 };
 
-if (typeof module !== 'undefined') Object.assign(globalThis, { TILE, T, PASS, DMG, UNITS, BLDS, FACTIONS, BNAMES, DESC, INCOME, CAP, LEVELS, ORE, SIZES, RANK, POWER, bname, DROP });
+if (typeof module !== 'undefined') Object.assign(globalThis, { TILE, T, PASS, DMG, UNITS, BLDS, FACTIONS, BNAMES, DESC, INCOME, CAP, LEVELS, ORE, SIZES, RANK, POWER, bname, DROP, BRIDGE });

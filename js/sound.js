@@ -33,6 +33,7 @@ const Snd = {
       build: () => { O(980, 700, .07, .1, 0, 'triangle'); N(3400, 1300, .05, .1); }, place: () => { O(120, 48, .22, .4); N(700, 160, .2, .24); T([392, 523], .09, .06); }, ready: () => T([523, 659, 784], .09, .09), unit: () => T([440, 660], .1, .08), coin: () => { T([1318, 1760], .07, .05); N(6200, 4200, .1, .03, 0, 'highpass'); }, fix: () => { for (let i = 0; i < 3; i++) O(1250, 850, .06, .08, i * .1, 'triangle'); }, rally: () => T([587, 784], .07, .08),
       powerdown: () => { O(330, 55, 1.1, .2, 0, 'sawtooth', .02); N(900, 120, 1, .08); }, powerup: () => { O(80, 420, .7, .15, 0, 'sawtooth', .05); T([523, 784], .12, .06); }, door: () => { O(210, 130, .1, .16); N(900, 300, .12, .18, .06); }, dig: () => { for (let i = 0; i < 3; i++) N(1500, 420, .16, .17, i * .24, 'bandpass', .8, .03); }, jet: () => N(500, 2400, 1.3, .22, 0, 'bandpass', .8, .3),
       click: () => O(620, 520, .04, .07, 0, 'triangle'), no: () => T([196, 147], .1, .1, 'square'), rank: () => T([523, 659, 784, 1047], .08, .1), cap: () => T([392, 523, 659, 784], .1, .09), alert: () => T([466, 349, 466, 349], .15, .08, 'square'), win: () => T([392, 523, 659, 784, 1047], .16, .12), lose: () => T([392, 349, 294, 220], .24, .12),
+      tick: () => T([1175], .07, .14, 'square'), fuse: () => { T([880, 1175], .08, .12, 'square'); N(3000, 1200, .5, .08, .1, 'highpass'); }, mended: () => { for (let i = 0; i < 4; i++) O(1300, 900, .05, .09, i * .07, 'triangle'); T([523, 659, 784], .08, .08); }, deploy: () => { O(70, 46, 1.4, .3, 0, 'sawtooth', .1); N(700, 200, 1.4, .24); for (let i = 0; i < 4; i++) { O(420, 180, .1, .16, .3 + i * .28, 'triangle'); N(2200, 600, .08, .16, .3 + i * .28); } },
       weld: () => { for (let i = 0; i < 6; i++) N(5200, 2600, .035, .1 + Math.random() * .08, i * .05 + Math.random() * .03, 'highpass', .8, .002); O(118, 100, .34, .07, 0, 'sawtooth', .02); N(1800, 2600, .34, .05, 0, 'bandpass', 3, .03); }, chute: () => { N(900, 260, .3, .24, 0, 'bandpass', .7, .05); }, props: () => { O(74, 92, 2.6, .2, 0, 'sawtooth', .7); O(111, 124, 2.6, .1, 0, 'sawtooth', .7); N(320, 520, 2.6, .16, 0, 'lowpass', 1, .8); }, balloon: () => { O(46, 52, 1.6, .3, 0, 'sawtooth', .4); N(180, 240, 1.6, .2, 0, 'lowpass', 1, .4); },
       // استجابة الوحدات
       engine: () => { O(58, 105, .5, .2, 0, 'sawtooth', .08); N(420, 260, .5, .14, 0, 'lowpass', 1, .08); }, rotor: () => { for (let i = 0; i < 7; i++) N(420, 180, .06, .22, i * .075); }, ack: () => this.voice(bus, now, id, 'ack'), ackatk: () => this.voice(bus, now, id, 'atk'), yell: () => this.voice(bus, now, id, 'yell'), cry: () => this.voice(bus, now, id, 'cry'),
@@ -49,14 +50,14 @@ const Snd = {
   FEM: /zariyah|salma|hoda|la[iy]la|fatima|amina|amany|amal|sana|rana|noura|iman|mouna|reem|aysha|mar[iy]am|female/i, MAN: /naayf|hamed|shakir|ma[gj]e?d|tari[kq]|hamdan|ismael|ali\b|bassel|taim|fahed|rami|omar|jamal|abdullah|moaz|laith|hedi|saleh|\bmale/i,
   q: [], cool: {}, clip: null,
   voices() { try { return speechSynthesis.getVoices().filter(v => /^ar/i.test(v.lang)); } catch { return []; } },
-  lady() { const v = this.voices(); return v.find(x => this.FEM.test(x.name)) || v.find(x => !this.MAN.test(x.name)) || v[0] || null; },
+  lady() { const v = this.voices(); return v.find(x => this.FEM.test(x.name)) || null; }, // صوت نسائي أو لا كلام
   speak(text, v, pitch, rate = 1.08) { const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.pitch = pitch; u.rate = rate; u.volume = 1; speechSynthesis.speak(u); },
   announce(key, urgent) { // يعيد false إن لم يحن وقت العبارة بعد
     const L = LINES[key], now = performance.now(); if (!L || now < (this.cool[key] || 0)) return false; this.cool[key] = now + L[1] * 1000; if (this.mode < 2) return true;
     try {
       if (CLIPS[key]) { const a = new Audio('voice/' + CLIPS[key]); if (urgent && this.clip) this.clip.pause(); this.clip = a; a.play().catch(() => {}); return true; }
       const v = this.lady(), S = window.speechSynthesis; if (!v) return true; if (urgent) S.cancel(); else if (S.pending) return true; // لا تتراكم العبارات
-      this.speak(L[0], v, this.MAN.test(v.name) ? 1.7 : 1.12);
+      this.speak(L[0], v, 1.12);
     } catch {} return true;
   },
 };
@@ -64,6 +65,7 @@ const CLIPS = {}; // مثال: { built: 'built.mp3', made: 'made.mp3' }
 // العبارة، ثم أقل فاصل بالثواني قبل تكرارها
 const LINES = {
   built: ['انتهى البناء', 1.5], made: ['الوحدة جاهزة', 3], base: ['المباني تتعرض للهجوم', 12], miner: ['مركبة التعدين تتعرض للهجوم', 12], army: ['قواتنا تحت النار', 40], low: ['الطاقة منخفضة', 8], power: ['عادت الطاقة', 5], poor: ['الموارد لا تكفي', 4],
+  brdown: ['دُمّر الجسر', 3], brup: ['أُصلح الجسر', 3], fob: ['القاعدة المتقدمة جاهزة', 3], hqlost: ['سقط المقر الأول، القاعدة المتقدمة تقود الآن', 5],
   drop: ['المظليون جاهزون للإنزال', 5], dropgo: ['طائرة الإنزال في الطريق', 3], ship: ['منطاد معادٍ يقترب', 30], raid: ['مظليون معادون', 20],
   tech: ['أسلحة جديدة متاحة', 3], point: ['احتللنا نقطة إمداد', 6], lost: ['خسرنا نقطة إمداد', 6], out: ['سقط مقر الخصم', 2], elite: ['لدينا وحدة نخبة', 8], win: ['انتهت المعركة، انتصرنا', 1], lose: ['سقط مقر القيادة', 1], hello: ['أنا ليلى، غرفة العمليات جاهزة', 0],
 };
