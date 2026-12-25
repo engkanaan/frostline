@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>خط الصقيع</title>
-<meta name="claude:search" content="Frostline (خط الصقيع), an original Arabic real-time strategy game set in an alternate cold war. The player leads the Americans or the Soviets, picks one of four maps and one to three computer opponents, mines gold, gems and diamonds, builds a powered base of 3D-modelled buildings, garrisons houses, digs trenches, and commands infantry, tanks, artillery and aircraft from above. A development chart shows both armies before play. Red and blue poster menu with a dark command console. Also: RTS, base building war game, لعبة استراتيجية.">
+<meta name="claude:search" content="Frostline (خط الصقيع), an original Arabic real-time strategy game set in an alternate cold war. The player leads the Americans or the Soviets, picks one of four maps and one to three computer opponents, mines gold, gems and diamonds, builds a powered base of 3D-modelled buildings, garrisons houses, digs trenches, and commands infantry, tanks, artillery, aircraft, paratroopers and bomber airships from above. A development chart shows both armies before play. Red and blue poster menu with a dark command console. Also: RTS, base building war game, لعبة استراتيجية.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Lalezar&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -34,7 +34,7 @@
   </section>
   <section id="how">
     <h2>كيف تنتصر</h2>
-    <p>دمّر مقر القيادة لكل خصم، واحمِ مقرك. ابنِ محطات طاقة تكفي مبانيك، فعند العجز تتوقف المضادات الجوية ويبطؤ البناء والإنتاج. ابنِ مصهرًا لتجمع عرباته الذهب، ثم وجّهها إلى الجواهر فهي بضعف قيمته، وإلى الألماس فهو بثلاثة أضعافها. احتل نقاط الإمداد لدخل ثابت، وأدخل المشاة البيوت ليقاتلوا محميين. كل وحدة تدمّر ما يكفي من العدو تترقى حتى ثلاث نجوم، وعندها يتعافى الجنود وتُصلح الدبابات نفسها تلقائيًا. الأسلحة تقليدية فقط.</p>
+    <p>دمّر مقر القيادة لكل خصم، واحمِ مقرك. ابنِ محطات طاقة تكفي مبانيك، فعند العجز تتوقف المضادات الجوية ويبطؤ البناء والإنتاج. ابنِ مصهرًا لتجمع عرباته الذهب، ثم وجّهها إلى الجواهر فهي بضعف قيمته، وإلى الألماس فهو بثلاثة أضعافها. للأمريكيين مظليون ينزلون في أي مكان، وللسوفييت منطاد قصف ثقيل. ضع مهندسًا في عربة خفيفة ليُصلح مركباتك أثناء المعركة. احتل نقاط الإمداد لدخل ثابت، وأدخل المشاة البيوت ليقاتلوا محميين. كل وحدة تدمّر ما يكفي من العدو تترقى حتى ثلاث نجوم، وعندها يتعافى الجنود وتُصلح الدبابات نفسها تلقائيًا. الأسلحة تقليدية فقط.</p>
     <div id="keys"></div>
   </section>
 </main>
@@ -55,6 +55,7 @@
     <div id="build"><div id="tabs"></div><div id="cards"></div></div>
     <div id="cmd"></div>
   </div>
+  <button id="dial" type="button" title="إنزال المظليين (T)" aria-label="إنزال المظليين" hidden><canvas id="dialC" width="216" height="216"></canvas></button>
   <div id="veil" hidden><div id="sheet"></div></div>
 </div>
 <script src="js/data.js"></script>

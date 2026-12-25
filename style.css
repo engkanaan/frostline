@@ -99,6 +99,10 @@ h2{font-size:17px;font-weight:700;margin-bottom:8px}
 #herald i{font-style:normal;font-size:13px;color:var(--mut);display:block;line-height:1.2}
 #herald b{display:block;font-size:17px;line-height:1.35}
 #herald small{font-size:14px;color:#dbe3e2}
+#dial{position:absolute;inset-inline-end:14px;width:108px;height:108px;min-height:0;padding:0;border-radius:50%;background:none;box-shadow:0 4px 0 #0006}
+#dial:hover{filter:brightness(1.12)}
+#dial.on{outline:4px solid #ffd65a;outline-offset:2px}
+#dial canvas{width:100%;height:100%;display:block}
 #console{display:grid;grid-template-columns:172px minmax(150px,230px) minmax(0,1fr) auto;gap:10px;background:#1c282e;border-top:4px solid var(--fac);padding:10px}
 #mini{width:172px;height:172px;border-radius:4px;touch-action:none;cursor:pointer;background:#10181c}
 #info{font-size:14px;line-height:1.5;overflow:auto;max-height:172px}
@@ -158,6 +162,7 @@ h2{font-size:17px;font-weight:700;margin-bottom:8px}
  #foeFac{grid-template-columns:minmax(0,1fr)}
  .voice{flex-wrap:wrap}
  #herald{top:150px}
+ #dial{width:84px;height:84px}
  #console{grid-template-columns:104px minmax(0,1fr)}
  #mini{width:104px;height:104px;grid-row:1}
  #info{max-height:104px;grid-column:2;grid-row:1}

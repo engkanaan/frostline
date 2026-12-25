@@ -73,13 +73,14 @@ function gap(u, t) { // المسافة إلى حافة الهدف
 const rangeOf = e => (isB(e) ? BLDS[e.k].range : UNITS[e.k].range * (UNITS[e.k].dmg ? FACTIONS[G.players[e.o].fac].range : 1) * (e.dig >= 1 ? 1.25 : 1)) * TILE * RANK.range[e.rank || 0];
 const wpn = e => isB(e) ? BLDS[e.k].w8 : UNITS[e.k].w;
 const canHit = (e, t) => { const w = wpn(e); return !!w && DMG[w][armOf(t)] > 0; };
-const costOf = (p, k) => Math.round((UNITS[k] ? UNITS[k].cost * (FACTIONS[p.fac][(UNITS[k].tab || UNITS[k].cat) + 'Cost'] || 1) : BLDS[k].cost) / 5) * 5;
+const costOf = (p, k) => Math.round((UNITS[k] ? UNITS[k].cost * (UNITS[k].flat ? 1 : FACTIONS[p.fac][(UNITS[k].tab || UNITS[k].cat) + 'Cost'] || 1) : BLDS[k].cost) / 5) * 5;
 const hasB = (o, k) => G.blds.some(b => b.o === o && b.k === k && b.done >= 1);
 const lockOf = (o, k) => { const d = UNITS[k] || BLDS[k]; if (d.fac && d.fac !== G.players[o].fac) return 'hq'; return [d.need, d.tech].find(t => t && !hasB(o, t)) || null; };
 
 function addUnit(o, k, x, y) {
   const p = G.players[o], hp = Math.round(UNITS[k].hp * FACTIONS[p.fac][UNITS[k].cat === 'inf' ? 'infHp' : UNITS[k].tab ? 'tnkHp' : 'hp']), a = Math.atan2(W.size / 2 - y, W.size / 2 - x);
   const u = { id: G.nid++, o, k, x, y, px: x, py: y, a, t: a, hp, max: hp, cd: 0, tg: 0, ord: null, hx: x, hy: y, kills: 0, xp: 0, rank: 0, dig: 0, pl: UNITS[k].plates || 0, wx: 0, wy: 0, wt: 0, stuck: 0, mv: 0 };
+  if (UNITS[k].seat) { u.in = []; u.room = UNITS[k].seat; }
   G.units.push(u); W.byId.set(u.id, u); return u;
 }
 function addBld(o, k, tx, ty) {
@@ -167,7 +168,7 @@ function order(ids, type, x, y, tid) {
   const us = ids.map(get).filter(u => u && !isB(u)); if (!us.length) return;
   if (type === 'stop') { for (const u of us) { u.ord = null; u.tg = 0; u.hx = u.x; u.hy = u.y; u.hold = 1; } return; }
   if (type === 'dig') { for (const u of us) digIn(u); return; }
-  if (type === 'enter') { const b = get(tid); for (const u of us) if (b && UNITS[u.k].cat === 'inf') { setGoal(u, 'enter', b.x, (b.ty + b.h + .5) * TILE); u.ord.id = tid; } return; }
+  if (type === 'enter') { const b = get(tid); for (const u of us) if (b && UNITS[u.k].cat === 'inf') { setGoal(u, 'enter', b.x, isB(b) ? (b.ty + b.h + .5) * TILE : b.y); u.ord.id = tid; } return; }
   if (type === 'atk') { for (const u of us) { const t = get(tid); if (!t) continue; if (u.dig >= 1 && canHit(u, t) && gap(u, t) <= rangeOf(u)) { u.tg = tid; continue; } if (canHit(u, t)) { u.dig = 0; u.ord = { t: 'atk', id: tid }; u.tg = tid; } else setGoal(u, 'amove', t.x, t.y); u.stuck = 0; u.wt = 0; } return; }
   const cols = Math.ceil(Math.sqrt(us.length)), sp = us.some(u => UNITS[u.k].cat !== 'inf') ? 38 : 27;
   const cx = us.reduce((s, u) => s + u.x, 0) / us.length, cy = us.reduce((s, u) => s + u.y, 0) / us.length, a = Math.atan2(y - cy, x - cx);
@@ -212,12 +213,14 @@ const turn = (a, b, m) => { let d = (b - a) % 6.28319; if (d > 3.14159) d -= 6.2
 
 function stepUnit(u) {
   const d = UNITS[u.k], air = d.cat === 'air'; u.cd -= DT; u.mv = 0;
-  elite(u);
+  if (u.para > 0) { u.para -= DT; if (u.para <= 0) W.ev.push({ t: 'land', x: u.x, y: u.y, o: u.o }); return; }
+  if (d.cargo) return stepCargo(u, d);
+  elite(u); if (u.in && u.in.length && u.in[0].k === 'eng') weld(u);
   if (d.plane) return stepPlane(u, d);
   if (d.plates && u.pl < d.plates) u.pl = Math.min(d.plates, u.pl + DT / 6);
   if (d.mine) return stepMiner(u, d);
+  if (u.ord && u.ord.t === 'enter') { const b = get(u.ord.id); if (!b || b.o >= 0 && b.o !== u.o || b.in.length >= b.room) { u.ord = null; u.hx = u.x; u.hy = u.y; } else if (gap(u, b) < 26) enterHouse(u, b); else if (isB(b)) go(u, u.ord.x, u.ord.y, d, false); else go(u, b.x, b.y, d, false); return; }
   if (d.heal) return stepRepair(u, d);
-  if (u.ord && u.ord.t === 'enter') { const b = get(u.ord.id); if (!b || b.o >= 0 && b.o !== u.o || b.in.length >= b.room) { u.ord = null; u.hx = u.x; u.hy = u.y; } else if (gap(u, b) < 26) enterHouse(u, b); else go(u, u.ord.x, u.ord.y, d, false); return; }
   if (u.dig > 0) return stepDug(u, d);
   let t = u.tg && get(u.tg); if (t && t.hp <= 0) t = null; if (!t) { u.tg = 0; if (u.ord && u.ord.t === 'atk') u.ord = null; }
   const R = rangeOf(u), ot = u.ord && u.ord.t;
@@ -229,7 +232,7 @@ function stepUnit(u) {
     const g = gap(u, t), ta = Math.atan2(t.y - u.y, t.x - u.x), min = (d.min || 0) * TILE;
     u.t = turn(u.t, ta, .22);
     const vis = u.o !== 0 || isB(t) || isVis(t.x, t.y);
-    if (g <= R && g >= min && vis) { if (u.cd <= 0 && Math.abs(turn(u.t, ta, .01) - u.t) < .02) fire(u, t, d); if (ot !== 'move') { if (d.cat !== 'veh') u.a = turn(u.a, ta, .2); return; } }
+    if (g <= R && g >= min && vis) { if (u.cd <= 0 && Math.abs(turn(u.t, ta, .01) - u.t) < .02) fire(u, t, d); if (ot !== 'move') { if (d.cat !== 'veh' && !d.turn) u.a = turn(u.a, ta, .2); return; } }
     else if (ot === 'atk' || ot === 'amove' || (!ot && Math.hypot(t.x - u.hx, t.y - u.hy) < 8 * TILE)) {
       if (g < min && ot !== 'atk') { u.tg = 0; } else { go(u, t.x, t.y, d, air); return; }
     } else if (!ot) u.tg = 0;
@@ -239,7 +242,7 @@ function stepUnit(u) {
 }
 // ---------- الخنادق ----------
 function digIn(u) {
-  if (UNITS[u.k].cat !== 'inf' || !FACTIONS[G.players[u.o].fac].dig || u.dig > 0) return;
+  if (UNITS[u.k].cat !== 'inf' || !UNITS[u.k].dmg || !FACTIONS[G.players[u.o].fac].dig || u.dig > 0) return;
   const free = G.trench.find(q => Math.hypot(q.x - u.x, q.y - u.y) < 44 && !G.units.some(v => v !== u && v.dig > 0 && Math.hypot(v.x - q.x, v.y - q.y) < 20));
   if (free && !blocked(free.x, free.y)) { u.x = free.x; u.y = free.y; u.da = free.a; u.quick = 1; } else { u.da = u.a; u.quick = 0; }
   u.ord = null; u.tg = 0; u.hx = u.x; u.hy = u.y; u.dig = .01;
@@ -279,20 +282,39 @@ function stepPlane(u, d) {
   else if (gap(u, t) <= rangeOf(u) && off < .3) { fire(u, t, d); u.ammo--; }
 }
 
+// ---------- الإنزال المظلي ----------
+function dropAt(o, x, y) {
+  const p = G.players[o]; if (!p.alive || !(p.drop >= 1) || !p.dropT) return false; const hq = G.blds.find(b => b.o === o && b.k === 'hq'); x = clamp(x, 60, W.size - 60); y = clamp(y, 60, W.size - 60);
+  const a = dist(hq, { x, y }) > 200 ? Math.atan2(y - hq.y, x - hq.x) : 0; let r = 0; while (r < 9000) { r += 40; const X = x - Math.cos(a) * r, Y = y - Math.sin(a) * r; if (X < -140 || Y < -140 || X > W.size + 140 || Y > W.size + 140) break; }
+  const u = addUnit(o, 'cargo', x - Math.cos(a) * r, y - Math.sin(a) * r); u.a = u.t = a; u.run = r; u.n = 0; u.gx = x; u.gy = y; p.drop = 0; W.ev.push({ t: 'dropgo', o, x, y }); return true;
+}
+function stepCargo(u, d) {
+  const s = d.speed * FACTIONS[G.players[u.o].fac].speed * DT; u.x += Math.cos(u.a) * s; u.y += Math.sin(u.a) * s; u.run -= s; u.mv = 1;
+  while (u.n < DROP.team.length && u.run <= (DROP.team.length / 2 - u.n - .5) * 46) { // تقفز الفرق تباعًا على خط الطيران
+    const side = (u.n % 2 ? 1 : -1) * 26, [cx, cy] = nearestFree((u.x - Math.sin(u.a) * side) / TILE | 0, (u.y + Math.cos(u.a) * side) / TILE | 0), v = addUnit(u.o, DROP.team[u.n++], (cx + .5) * TILE, (cy + .5) * TILE); v.para = DROP.fall; v.a = v.t = u.a; G.players[u.o].stats.made++; if (G.players[u.o].ai) { v.atk = 1; } W.ev.push({ t: 'jump', x: v.x, y: v.y, o: u.o });
+  }
+  if (u.n >= DROP.team.length && (u.x < -150 || u.y < -150 || u.x > W.size + 150 || u.y > W.size + 150)) { u.hp = 0; u.dead = 1; W.byId.delete(u.id); }
+}
+
+// المهندس داخل العربة الخفيفة: يلحم أقرب مركبتين متضررتين مجانًا
+function weld(u) {
+  const L = []; near(u.x, u.y, 5 * TILE, v => { if (v !== u && v.o === u.o && UNITS[v.k].cat === 'veh' && v.hp < v.max && dist(u, v) < 5 * TILE) L.push(v); }); if (u.hp < u.max && !L.length) L.push(u);
+  L.sort((a, b) => dist(a, u) - dist(b, u)); for (const v of L.slice(0, 2)) { v.hp = Math.min(v.max, v.hp + UNITS.eng.heal * 1.2 * DT); if ((G.tick + v.id) % 3 === 0) W.ev.push({ t: 'weld', x: v.x, y: v.y, w: 0, x0: u.x, y0: u.y }); }
+}
+
 // ---------- البيوت ----------
 function enterHouse(u, b) {
   b.o = u.o; b.in.push({ k: u.k, hp: u.hp, max: u.max, xp: u.xp, rank: u.rank, kills: u.kills, cd: .5, tg: 0 });
   if (u.o === 0) b.seen = true; W.byId.delete(u.id); u.hp = 0; u.dead = 1; W.ev.push({ t: 'enter', x: b.x, y: b.y, o: b.o, id: b.id, u: u.id });
 }
-function leaveHouse(b, hurtBy) {
-  const o = b.o; b.o = -1; b.rep = false;
-  b.in.forEach((s, i) => { const [x, y] = nearestFree(b.tx + i % b.w, b.ty + b.h), u = addUnit(o, s.k, (x + .5) * TILE + (i % 2) * 8, (y + .5) * TILE + (i / b.w | 0) * 20); Object.assign(u, { hp: s.hp * (hurtBy || 1), max: s.max, xp: s.xp, rank: s.rank, kills: s.kills }); });
-  b.in = [];
+function leaveHouse(b, hurtBy) { // للبيت وللعربة الخفيفة
+  const o = b.o, bl = isB(b); if (bl) { b.o = -1; b.rep = false; } const L = b.in; b.in = [];
+  L.forEach((s, i) => { const [x, y] = bl ? nearestFree(b.tx + i % b.w, b.ty + b.h) : nearestFree(b.x / TILE | 0, (b.y / TILE | 0) + 1), u = addUnit(o, s.k, (x + .5) * TILE + (i % 2) * 8, (y + .5) * TILE + (i / (b.w || 1) | 0) * 20); Object.assign(u, { hp: s.hp * (hurtBy || 1), max: s.max, xp: s.xp, rank: s.rank, kills: s.kills }); });
 }
 function stepHouse(b) {
   if (b.o < 0) return;
   b.in.forEach((s, i) => {
-    const d = UNITS[s.k]; s.cd -= DT; elite(s);
+    const d = UNITS[s.k]; s.cd -= DT; elite(s); if (!d.dmg) { if (b.hp < b.max) { b.hp = Math.min(b.max, b.hp + d.heal * DT); if (G.tick % 5 === 0) W.ev.push({ t: 'weld', x: b.x, y: b.y + b.h * 12, w: b.w, x0: b.x, y0: b.y }); } return; }
     const e = { id: b.id, o: b.o, k: s.k, x: b.x, y: b.y, rank: s.rank, t: 0, cd: 0 }, R = rangeOf(e) * 1.15 + b.w * 14; let t = s.tg && get(s.tg);
     if (!t || t.hp <= 0 || gap(e, t) > R) { s.tg = (G.tick + b.id + i * 2) % 8 === 0 ? acquire(e, R) : 0; t = s.tg && get(s.tg); }
     if (t && s.cd <= 0) { e.t = Math.atan2(t.y - b.y, t.x - b.x); fire(e, t, d, { i, L: b.w * 15 }); s.cd = e.cd; }
@@ -337,7 +359,7 @@ function stepRepair(u, d) {
   const ok = t => t && t.hp > 0 && t.hp < t.max && t.o === u.o && t.id !== u.id && (isB(t) ? t.done >= 1 : UNITS[t.k].cat !== 'inf');
   if (!ok(t)) { t = null; u.tg = 0; }
   if (!t && (G.tick + u.id) % 10 === 0 && (!u.ord || u.ord.t !== 'move')) { let bd = 9 * TILE; for (const e of [...G.units, ...G.blds]) if (ok(e)) { const g = gap(u, e); if (g < bd) { bd = g; t = e; } } if (t) u.tg = t.id; }
-  if (t) { if (gap(u, t) <= d.range * TILE) { t.hp = Math.min(t.max, t.hp + d.heal * DT); u.t = turn(u.t, Math.atan2(t.y - u.y, t.x - u.x), .3); if (G.tick % 6 === 0) W.ev.push({ t: 'heal', x: t.x, y: t.y }); return; } if (!u.ord || u.ord.t !== 'move') { go(u, t.x, t.y, d, false); return; } }
+  if (t) { if (gap(u, t) <= d.range * TILE) { t.hp = Math.min(t.max, t.hp + d.heal * DT); u.t = turn(u.t, Math.atan2(t.y - u.y, t.x - u.x), .3); if (G.tick % 3 === 0) W.ev.push({ t: 'weld', x: t.x, y: t.y, w: t.w || 0, x0: u.x, y0: u.y }); return; } if (!u.ord || u.ord.t !== 'move') { go(u, t.x, t.y, d, false); return; } }
   u.t = turn(u.t, u.a, .1);
   if (u.ord && u.ord.x !== undefined) { if (go(u, u.ord.x, u.ord.y, d, false)) u.ord = null; } else u.ord = null;
 }
@@ -345,7 +367,7 @@ function go(u, gx, gy, d, air) {
   const D = Math.hypot(gx - u.x, gy - u.y); if (D < 7) return true;
   if (u.wt <= 0 || Math.hypot(u.wx - u.x, u.wy - u.y) < 12) { [u.wx, u.wy] = air ? [gx, gy] : waypoint(u, gx, gy); u.wt = 6 + u.id % 4; } u.wt--;
   const a = Math.atan2(u.wy - u.y, u.wx - u.x), tr = W.map.t[cellOf(u.x, u.y)];
-  u.a = turn(u.a, a, d.cat === 'veh' ? .17 : .4);
+  u.a = turn(u.a, a, d.turn || (d.cat === 'veh' ? .17 : .4));
   let off = Math.abs(Math.atan2(Math.sin(a - u.a), Math.cos(a - u.a)));
   const sp = d.speed * FACTIONS[G.players[u.o].fac][d.tab ? 'tnkSpeed' : 'speed'] * (!air && (tr === T.ROAD || tr === T.BRIDGE) ? 1.2 : 1) * DT * (d.cat === 'veh' ? Math.max(.12, 1 - off * .8) : 1), s = Math.min(sp, D);
   const ox = u.x, oy = u.y; shift(u, Math.cos(a) * s, Math.sin(a) * s, air); u.mv = 1; u.lm = G.time;
@@ -359,7 +381,7 @@ function shift(u, dx, dy, air) {
 }
 function separate() {
   for (const u of G.units) {
-    if (u.dig > 0 || UNITS[u.k].plane) continue;
+    if (u.dig > 0 || u.para > 0 || UNITS[u.k].plane || UNITS[u.k].cargo) continue;
     const r = UNITS[u.k].r, air = UNITS[u.k].cat === 'air'; let fx = 0, fy = 0; u.near = 0;
     near(u.x, u.y, r + 18, v => { if (v === u || (UNITS[v.k].cat === 'air') !== air) return; const m = r + UNITS[v.k].r + 1, dx = u.x - v.x, dy = u.y - v.y, d = Math.hypot(dx, dy); if (d < m) { if (!v.mv) u.near = 1; const p = (m - d) * (u.mv && !v.mv ? .12 : v.mv && !u.mv ? .35 : .25); if (d < .1) { fx += (u.id % 3) - 1; fy += (u.id % 2) - .5; } else { fx += dx / d * p; fy += dy / d * p; } } });
     const L = Math.hypot(fx, fy); if (L > 3) { fx *= 3 / L; fy *= 3 / L; } if (L > .05) shift(u, fx, fy, air); else if (!air && blocked(u.x, u.y)) shift(u, 0, 0, false);
@@ -392,7 +414,7 @@ function fire(e, t, d, occ) { // occ: جندي يطلق من داخل بيت
   const salvo = e.k === 'arty' && G.players[e.o].fac === 'su' ? 4 : 1, x = e.x + Math.cos(e.t) * L, y = e.y + Math.sin(e.t) * L;
   W.ev.push({ t: 'shot', w, x, y, a: e.t, k: e.k, su: G.players[e.o].fac === 'su' });
   for (let i = 0; i < salvo; i++) {
-    const sp = { bullet: 900, tower: 800, shell: 620, aam: 540, flak: 850, siege: 480, rocket: 380, sam: 460, blast: 300 }[w], j = salvo > 1 ? 34 : 0, tx = t.x + (Math.random() - .5) * j * 2, ty = t.y + (Math.random() - .5) * j * 2;
+    const sp = { bullet: 900, tower: 800, shell: 620, aam: 540, flak: 850, aagun: 900, siege: 480, rocket: 380, sam: 460, blast: 300 }[w] * (d.bomb ? .4 : 1), j = salvo > 1 ? 34 : 0, tx = t.x + (Math.random() - .5) * j * 2, ty = t.y + (Math.random() - .5) * j * 2;
     W.projs.push({ w, x, y, sx: x, sy: y, tx, ty, id: w === 'blast' ? 0 : t.id, src: e.id, o: e.o, dmg: d.dmg * vet / salvo * (salvo > 1 ? 1.15 : 1), sp, spl: d.splash || (d.tab === 'tnk' && w === 'shell' && rk >= 3 ? 1 : 0), oi: occ ? occ.i : -1, wait: i * .14, k: e.k, prog: 0 });
   }
 }
@@ -409,8 +431,8 @@ function stepProjs() {
   });
 }
 function hurt(t, p, f) {
-  const x = p.dmg * f * DMG[p.w][armOf(t)] * (t.dig >= 1 ? p.w === 'blast' ? .75 : .5 : 1) * guard(t, p); t.hp -= x; t.hitAt = G.time; const pl = G.players[t.o], s = get(p.src), who = s && s.in ? s.in[p.oi] : s;
-  if (t.in && t.in.length) { const i = Math.random() * t.in.length | 0, m = t.in[i]; m.hitAt = G.time; m.hp -= p.dmg * f * DMG[p.w].inf * .3; if (m.hp <= 0) { t.in.splice(i, 1); credit(who, costOf(pl, m.k), s); pl.stats.lost++; G.players[p.o].stats.kills++; if (!t.in.length && t.hp > 0) { t.o = -1; t.rep = false; return; } } }
+  const x = p.dmg * f * DMG[p.w][armOf(t)] * (t.dig >= 1 ? p.w === 'blast' ? .75 : .5 : 1) * guard(t, p); t.hp -= x; t.hitAt = G.time; const pl = G.players[t.o], s = get(p.src), who = s && s.in && p.oi >= 0 ? s.in[p.oi] : s;
+  if (isB(t) && t.in && t.in.length) { const i = Math.random() * t.in.length | 0, m = t.in[i]; m.hitAt = G.time; m.hp -= p.dmg * f * DMG[p.w].inf * .3; if (m.hp <= 0) { t.in.splice(i, 1); credit(who, costOf(pl, m.k), s); pl.stats.lost++; G.players[p.o].stats.kills++; if (!t.in.length && t.hp > 0) { t.o = -1; t.rep = false; return; } } }
   if (!pl.alert || G.time - pl.alert.t > 1) { const b = isB(t) && t.k !== 'house' || t.k === 'miner'; pl.alert = { x: t.x, y: t.y, t: G.time, b }; if (t.o === 0) W.ev.push({ t: 'alert', x: t.x, y: t.y, b, k: t.k }); }
   if (!isB(t) && UNITS[t.k].dmg && !t.tg && !t.ord && s && s.hp > 0 && canHit(t, s) && dist(t, s) < 13 * TILE) t.tg = s.id;
   if (t.k === 'house' || !isB(t) && UNITS[t.k].cat === 'inf') yell(t, p, x);
@@ -441,7 +463,7 @@ function credit(e, val, at) { // خبرة القتال والنجوم
   while (e.rank < 3 && e.xp >= c * RANK.need[e.rank]) { const m = Math.round(e.max * RANK.hp[e.rank + 1] / RANK.hp[e.rank]); e.hp = Math.min(m, e.hp + m - e.max + m * .25); e.max = m; e.rank++; W.ev.push({ t: 'rank', o: at.o, x: at.x, y: at.y, k: e.k, r: e.rank }); }
 }
 function kill(e, by, quiet) {
-  if (e.dead) return; if (e.in && e.in.length) { leaveHouse(e, .5); by = -1; } else if (e.k === 'house') by = -1;
+  if (e.dead) return; if (e.in && e.in.length) { leaveHouse(e, .5); if (isB(e)) by = -1; } else if (e.k === 'house') by = -1;
   e.dead = 1; e.hp = 0; W.byId.delete(e.id);
   if (by >= 0) { G.players[by].stats.kills++; G.players[e.o].stats.lost++; }
   W.ev.push({ t: 'die', x: e.x, y: e.y, k: e.k, b: isB(e), w: e.w, h: e.h, o: e.o, quiet });
@@ -472,10 +494,11 @@ function economy() {
     if (!p.alive) { p.rate = 0; continue; }
     let r = 0, c = 0, dep = 0, sup = p.bonus || 0, use = 0; for (const b of G.blds) if (b.o === p.i && b.done >= 1) { sup += BLDS[b.k].sup || 0; use += BLDS[b.k].use || 0; if (b.k === 'hq') { r += INCOME.hq; c += CAP.base; } if (b.k === 'depot') { c += CAP.depot; if (++dep <= 4) r += INCOME.depot; } }
     for (const q of G.points) if (q.o === p.i) r += INCOME.point;
+    { const n = k => G.blds.filter(b => b.o === p.i && b.k === k && b.done >= 1).length, r1 = n('radar'), f1 = n('airfield'); p.dropT = p.fac === 'us' && r1 && f1 ? Math.max(DROP.min, DROP.base - DROP.radar * (r1 - 1) - DROP.field * (f1 - 1)) : 0; }
     const was = p.low; p.sup = sup; p.use = use; p.low = use > sup; if (p.i === 0 && was !== undefined && was !== p.low) W.ev.push({ t: 'power', low: p.low });
     p.rate = r; p.cap = Math.min(CAP.max, c); p.pop = 0;
   }
-  for (const u of G.units) if (u.hp > 0) G.players[u.o].pop++;
+  for (const u of G.units) if (u.hp > 0 && !UNITS[u.k].cargo) G.players[u.o].pop += 1 + (u.in ? u.in.length : 0);
   for (const b of G.blds) if (b.in && b.o >= 0) G.players[b.o].pop += b.in.length;
 }
 // الوحدات الجديدة تصطف صفوفًا عند نقطة التوجه بدل أن تتكدس فيها
@@ -486,6 +509,7 @@ function lineUp(u, f) {
 function production() {
   for (const p of G.players) {
     if (!p.alive) continue; p.money += p.rate * DT;
+    if (p.dropT && !p.low && !(p.drop >= 1)) { p.drop = Math.min(1, (p.drop || 0) + DT / p.dropT); if (p.drop >= 1 && p.i === 0) W.ev.push({ t: 'dropready' }); }
     for (const c in p.q) {
       const it = p.q[c][0]; if (!it) continue; const d = UNITS[it.k], fs = G.blds.filter(b => b.o === p.i && b.k === d.need && b.done >= 1); if (!fs.length) { p.money += it.c; p.q[c].shift(); continue; }
       it.t += DT / d.time * (p.low ? POWER.make : 1) * (1 + (fs.length - 1) * .5); if (it.t < 1) continue; it.t = 1; if (p.pop >= p.cap) continue;
@@ -524,15 +548,19 @@ function aiThink(p) {
   const share = G.opt.ally ? [1, 1, .7, .55][G.opt.foes] : 1; // المتحالفون يتقاسمون سقف الجيش فلا يتضاعف الضغط عليك
   const planes = us.filter(u => UNITS[u.k].plane);
   if (p.q.air.length < 1 && us.length >= 10) { // يدّخر للطيران حين يكبر الجيش
-    const k = hasB(p.i, 'airfield') && planes.length < 3 ? (n('bomber') <= n('fighter') ? 'bomber' : 'fighter') : ''; if (k && fight < L.army * share && enqueue(p.i, k) === 'money') saving = Math.max(saving, costOf(p, k));
+    const k = p.fac === 'su' && !lockOf(p.i, 'airship') && n('airship') < L.ships && G.time > L.first * 2 ? 'airship' : hasB(p.i, 'airfield') && planes.length < 3 ? (n('bomber') <= n('fighter') ? 'bomber' : 'fighter') : ''; if (k && (fight < L.army * share || k === 'airship') && enqueue(p.i, k) === 'money') saving = Math.max(saving, costOf(p, k));
   }
+  const car = p.fac === 'us' ? 'caru' : 'cars';
   const types = Object.keys(UNITS).filter(k => UNITS[k].tab === 'tnk' && !lockOf(p.i, k)), tanks = us.filter(u => UNITS[u.k].tab === 'tnk').length;
   const lim = G.opt.level === 'hard' ? 3 : 2;
   if (p.q.inf.length < lim && n('rifle') + n('at') < 16) buy(G.units.some(u => UNITS[u.k].cat === 'air' && foe(p.i, u.o)) && n('aa') < 4 ? 'aa' : n('rifle') <= n('at') * 1.5 ? 'rifle' : 'at');
-  if (p.q.veh.length < lim) buy(hasB(p.i, 'smelter') && n('miner') < 2 * cnt('smelter') ? 'miner' : n('scout') < 2 ? 'scout' : tanks > 3 && !n('repair') ? 'repair' : hasB(p.i, 'radar') && n('arty') < tanks * .3 ? 'arty' : types[Math.random() * types.length | 0]);
+  if (p.q.veh.length < lim) buy(hasB(p.i, 'smelter') && n('miner') < 2 * cnt('smelter') ? 'miner' : n('scout') < 2 ? 'scout' : tanks > 1 && n(car) < 1 ? car : tanks > 3 && !n('repair') ? 'repair' : hasB(p.i, 'radar') && n('arty') < tanks * .3 ? 'arty' : types[Math.random() * types.length | 0]);
   const raid = planes.filter(u => u.k === 'bomber' && u.land && !u.ord && u.ammo >= UNITS.bomber.ammo);
   if (raid.length && G.time > M.atkAt * .5) { const ts = G.blds.filter(b => foe(p.i, b.o) && b.done >= 1).sort((a, b) => ({ power: 0, smelter: 0, sam: 1, tower: 1 }[a.k] ?? 2) - ({ power: 0, smelter: 0, sam: 1, tower: 1 }[b.k] ?? 2)), t = ts[Math.random() * Math.min(5, ts.length) | 0]; if (t) order(raid.map(u => u.id), 'atk', 0, 0, t.id); }
   if (p.q.air.length < 1 && hasB(p.i, 'helipad') && n('heli') < 5) buy('heli');
+  // مهندس في العربة الخفيفة، وإنزال خلف خطوط الخصم
+  const seat = us.find(u => u.k === car && !u.in.length), fixer = us.find(u => u.k === 'eng' && !u.ord); if (seat && !n('eng')) buy('eng'); if (seat && fixer) order([fixer.id], 'enter', 0, 0, seat.id);
+  if (p.drop >= 1 && G.time > L.first) { const ts = G.blds.filter(b => foe(p.i, b.o) && ['smelter', 'power', 'radar', 'depot'].includes(b.k)), t = ts[Math.random() * ts.length | 0] || G.blds.find(b => foe(p.i, b.o) && b.k === 'hq'); if (t) dropAt(p.i, t.x, t.y + 3 * TILE); }
   // الدفاع عن القاعدة
   const free = us.filter(u => UNITS[u.k].dmg && !UNITS[u.k].plane && !u.atk);
   if (p.alert && p.alert.b && G.time - p.alert.t < 5) { const d = free.filter(u => !u.tg && dist(u, p.alert) < 34 * TILE); if (d.length) order(d.map(u => u.id), 'amove', p.alert.x, p.alert.y); }
@@ -560,4 +588,4 @@ function aiPlace(p, k, hq) {
   if (best) placeBld(p.i, k, best[0], best[1]);
 }
 
-if (typeof module !== 'undefined') module.exports = { newGame, step, saveGame, loadGame, order, enqueue, placeBld, field, pickOre, addUnit, addBld, reblock, addUnit, reblock, get G() { return G; }, get W() { return W; } };
+if (typeof module !== 'undefined') module.exports = { newGame, step, saveGame, loadGame, order, enqueue, placeBld, field, pickOre, addUnit, addBld, dropAt, reblock, addUnit, reblock, get G() { return G; }, get W() { return W; } };
