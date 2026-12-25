@@ -1,35 +1,66 @@
-// يولّد صوت ليلى وأصوات الجنود بـ ElevenLabs على جهازك. في ويندوز: نقرة مزدوجة على make_voice.bat
-// أو من مجلد اللعبة: node tools/make_voice.mjs     (--all يعيد توليد كل شيء)
-// المفتاح يُكتب وقت التشغيل ولا يُحفظ ولا يُطبع. (أو ضعه في متغير البيئة ELEVENLABS_API_KEY)
-import { readFile, writeFile, mkdir, access, rm } from 'node:fs/promises';
-import { createInterface } from 'node:readline';
+// يولّد صوت ليلى وأصوات الجنود بـ ElevenLabs على جهازك، من صفحة عربية في المتصفح.
+// في ويندوز: نقرة مزدوجة على make_voice.bat      أو: node tools/make_voice.mjs
+// المفتاح يُلصق في الصفحة ويبقى في ذاكرة الأداة وهي تعمل فقط: لا يُحفظ في ملف ولا يُطبع. رسائل النافذة إنجليزية لأن cmd لا يعرض العربية جيدًا.
+import http from 'node:http';
+import { randomBytes } from 'node:crypto';
+import { readFile, writeFile, mkdir, access } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), out = path.join(root, 'voice'), API = process.env.ELEVENLABS_URL || 'https://api.elevenlabs.io', all = process.argv.includes('--all');
-const tty = !!process.stdin.isTTY, rl = createInterface({ input: process.stdin, output: process.stdout, terminal: tty }); let hide = false; const write = rl._writeToOutput; if (tty) rl._writeToOutput = s => { if (!hide || /[\r\n]/.test(s)) write.call(rl, s); };
-const buf = [], wait = []; rl.on('line', l => wait.length ? wait.shift()(l) : buf.push(l)); rl.on('close', () => { while (wait.length) wait.shift()(''); });
-const ask = (q, secret) => new Promise(r => { process.stdout.write(q); hide = !!secret; const f = l => { hide = false; if (secret) process.stdout.write('\n'); r(l.trim()); }; buf.length ? f(buf.shift()) : wait.push(f); });
-const die = m => { console.error('\n' + m); process.exit(1); };
-const src = await readFile(path.join(root, 'js/sound.js'), 'utf8'), cut = n => { const i = src.indexOf(`const ${n} = {`); return src.slice(i, src.indexOf('};', i)); };
-const lady = [...cut('LINES').matchAll(/(\w+): \['([^']+)'/g)].map(m => [m[1], m[2]]), men = []; for (const n of ['ACK', 'CRY']) for (const m of cut(n).matchAll(/(\w+): \[([^\]]+)\]/g)) [...m[2].matchAll(/'([^']+)'/g)].forEach((t, i) => men.push([m[1] + '_' + i, t[1]]));
-if (!lady.length || !men.length) die('لم أجد العبارات في js/sound.js');
-const key = process.env.ELEVENLABS_API_KEY || await ask('ألصق مفتاح ElevenLabs ثم Enter (لن يظهر على الشاشة): ', true); if (!key) die('لا يوجد مفتاح.');
-async function call(url, opt = {}, soft) {
-  let r; try { r = await fetch(API + url, { ...opt, headers: { 'xi-api-key': key, 'Content-Type': 'application/json' } }); } catch (e) { die('تعذر الاتصال بـ ElevenLabs: ' + e.message); }
-  if (r.ok) return r; const t = (await r.text()).slice(0, 300); if (soft && r.status !== 401 && r.status !== 429) return null;
-  die(r.status === 401 ? 'المفتاح غير صحيح أو بلا صلاحية. تأكد أن له صلاحيتي Voices وText to Speech.\n' + t : r.status === 429 ? 'تجاوزت الحد المسموح. انتظر قليلًا ثم أعد التشغيل وسيكمل الناقص.\n' + t : `خطأ ${r.status} من ElevenLabs. قد يحتاج هذا الصوت اشتراكًا مدفوعًا:\n${t}`);
+const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..'), out = path.join(root, 'voice'), API = process.env.ELEVENLABS_URL || 'https://api.elevenlabs.io', token = randomBytes(12).toString('hex');
+
+// ---------- العبارات من js/sound.js ----------
+const src = await readFile(path.join(root, 'js/sound.js'), 'utf8'), cut = n => { const i = src.indexOf(`const ${n} = {`); return i < 0 ? '' : src.slice(i, src.indexOf('};', i)); };
+const jobs = [...cut('LINES').matchAll(/(\w+): \['([^']+)'/g)].map(m => ({ k: m[1], text: m[2], who: 'lady' }));
+for (const who of ['us', 'su']) for (const n of ['ACK', 'CRY']) for (const m of cut(n).matchAll(/(\w+): \[([^\]]+)\]/g)) [...m[2].matchAll(/'([^']+)'/g)].forEach((t, i) => jobs.push({ k: `${who}_${m[1]}_${i}`, text: t[1], who }));
+if (jobs.length < 20) { console.error('Could not read the lines from js/sound.js. Extract the full game folder and try again.'); process.exit(1); }
+
+// ---------- سجل ما وُلّد: اسم العبارة ← معرّف الصوت ----------
+await mkdir(out, { recursive: true });
+const log = path.join(out, 'made.json'), has = f => access(f).then(() => true, () => false), made = JSON.parse(await readFile(log, 'utf8').catch(() => '{}'));
+for (const k of Object.keys(made)) if (!jobs.some(j => j.k === k) || !await has(path.join(out, k + '.mp3'))) delete made[k];
+const record = async () => { await writeFile(log, JSON.stringify(made, null, 1)); await writeFile(path.join(out, 'clips.js'), '// كتبته الأداة tools/make_voice.mjs\nObject.assign(CLIPS, ' + JSON.stringify(Object.fromEntries(Object.keys(made).map(k => [k, k + '.mp3'])), null, 1) + ');\n'); };
+
+// ---------- ElevenLabs ----------
+let key = process.env.ELEVENLABS_API_KEY || ''; const clean = k => String(k || '').replace(/[\s"'\u200e\u200f\ufeff]/g, '');
+class Bad extends Error { constructor(m, code) { super(m); this.code = code; } }
+async function call(url, opt = {}) {
+  let r; try { r = await fetch(API + url, { ...opt, headers: { 'xi-api-key': key, 'Content-Type': 'application/json' } }); } catch { throw new Bad('تعذر الاتصال بـ ElevenLabs. تأكد من الإنترنت ثم أعد المحاولة.', 'net'); }
+  if (r.ok) return r; const t = await r.text(); let d = t; try { const j = JSON.parse(t).detail; d = j?.message || j?.status || (typeof j === 'string' ? j : t); } catch { } d = String(d).slice(0, 220);
+  if (/quota/i.test(t)) throw new Bad('انتهى رصيد الأحرف في حسابك. ما وُلّد محفوظ، ويمكنك الإكمال حين يتجدد الرصيد.', 'quota');
+  if (r.status === 401 || r.status === 403) throw new Bad('المفتاح غير صحيح، أو تنقصه صلاحية. يحتاج صلاحيتين: قراءة Voices وتوليد Text to Speech. رد ElevenLabs: ' + d, 'key');
+  if (r.status === 429) throw new Bad('الطلبات كثيرة الآن. انتظر دقيقة ثم أكمل.', 'busy');
+  if (r.status === 402) throw new Bad('هذا الصوت يحتاج اشتراكًا مدفوعًا في ElevenLabs. اختر صوتًا آخر.', 'paid');
+  throw new Bad(`رفض ElevenLabs الطلب (${r.status}): ${d}`, 'other');
 }
-const speak = async (id, text, file, shout, soft) => { const r = await call(`/v1/text-to-speech/${encodeURIComponent(id)}?output_format=mp3_44100_128`, { method: 'POST', body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2', voice_settings: shout ? { stability: .28, similarity_boost: .8, style: .75 } : { stability: .5, similarity_boost: .8, style: .25 } }) }, soft); if (!r) return false; await writeFile(file, Buffer.from(await r.arrayBuffer())); return true; };
-const has = f => access(f).then(() => true, () => false); await mkdir(out, { recursive: true });
-const { voices = [] } = await (await call('/v1/voices')).json(); if (!voices.length) die('لا توجد أصوات في حسابك.');
-const sex = v => (v.labels || {}).gender, ar = v => [v.name, ...Object.values(v.labels || {})].some(x => /arab|^ar(-|$)/i.test(String(x))) ? 1 : 0, rank = L => L.sort((a, b) => ar(b) - ar(a)), W = rank(voices.filter(v => sex(v) === 'female')), M = rank(voices.filter(v => sex(v) === 'male'));
-// 1) عينات من ثلاثة أصوات نسائية، والعربية أولًا
-console.log('\nأصنع لك عينات من أنسب الأصوات النسائية...'); const tries = []; for (const v of (W.length ? W : voices)) { if (tries.length === 3) break; const f = path.join(out, `try_${tries.length + 1}.mp3`); if (await speak(v.voice_id, 'أنا ليلى، غرفة العمليات جاهزة. المباني تتعرض للهجوم!', f, false, true)) { tries.push(v); console.log(`  ${tries.length}. ${v.name}   ←   voice/try_${tries.length}.mp3`); } } if (!tries.length) die('لم يقبل حسابك أي صوت عبر المفتاح. أصوات المكتبة العامة تحتاج اشتراكًا مدفوعًا.');
-const n = parseInt(await ask('\nافتح مجلد voice واسمع العينات، ثم اكتب رقم صوت ليلى (Enter للأول): '), 10), pick = tries[n - 1] || tries[0];
-const wantMen = !/^(لا|n|no)$/i.test(await ask('أولّد أيضًا أصوات الجنود للجيشين؟ (Enter = نعم، اكتب لا للتخطي): '));
-// 2) التوليد؛ إعادة التشغيل تكمل الناقص
-const clips = {}, jobs = lady.map(([k, t]) => [k, t + '.', pick.voice_id, false]); if (wantMen) { const m = M.length ? M : voices; for (const [f, v] of [['us', m[0]], ['su', m[1] || m[0]]]) for (const [k, t] of men) jobs.push([`${f}_${k}`, t, v.voice_id, true]); }
-const same = path.join(out, 'voice_id.txt'), old = await readFile(same, 'utf8').catch(() => ''), fresh = all || old !== pick.voice_id; await writeFile(same, pick.voice_id);
-console.log(`\nعدد العبارات ${jobs.length}، ومجموع الأحرف ${jobs.reduce((s, j) => s + j[1].length, 0)}\n`);
-for (const [k, text, id, shout] of jobs) { const file = path.join(out, k + '.mp3'), ok = await has(file) && !(shout ? all : fresh); if (!ok) await speak(id, text, file, shout); clips[k] = k + '.mp3'; console.log(`  ${ok ? 'موجود' : 'تم   '}  ${text}`); await writeFile(path.join(out, 'clips.js'), '// كتبته الأداة tools/make_voice.mjs\nObject.assign(CLIPS, ' + JSON.stringify(clips, null, 2) + ');\n'); }
-for (let i = 1; i < 4; i++) await rm(path.join(out, `try_${i}.mp3`), { force: true }); console.log('\nانتهى. افتح index.html وستسمع ليلى والجنود بأصواتهم الجديدة.'); process.exit(0);
+const speak = async (id, text, shout) => Buffer.from(await (await call(`/v1/text-to-speech/${encodeURIComponent(id)}?output_format=mp3_44100_128`, { method: 'POST', body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2', voice_settings: shout ? { stability: .28, similarity_boost: .8, style: .75 } : { stability: .5, similarity_boost: .8, style: .25 } }) })).arrayBuffer());
+
+// ---------- الصفحة المحلية ----------
+const body = q => new Promise((ok, no) => { let b = ''; q.on('data', d => { b += d; if (b.length > 1e5) q.destroy(); }); q.on('end', () => { try { ok(JSON.parse(b || '{}')); } catch (e) { no(e); } }); q.on('error', no); });
+const api = {
+  async state() { return { jobs, made, key: !!key }; },
+  async voices(d) {
+    const k = clean(d.key); if (k) key = k; if (!key) throw new Bad('ألصق المفتاح في المربع أولًا.', 'key'); if (!/^[\x21-\x7e]+$/.test(key)) { key = ''; throw new Bad('المفتاح فيه حروف غير صالحة. انسخه من جديد من موقع ElevenLabs.', 'key'); }
+    const { voices = [] } = await (await call('/v1/voices')).json(), ar = v => [v.name, v.description, ...Object.values(v.labels || {})].some(x => /arab|^ar(-|$)/i.test(String(x || '')));
+    if (!voices.length) throw new Bad('لا توجد أصوات في حسابك. أضف صوتًا من موقع ElevenLabs ثم أعد المحاولة.', 'none');
+    return { voices: voices.map(v => ({ id: v.voice_id, name: v.name, sex: v.labels?.gender || '', ar: ar(v), note: [v.labels?.accent, v.labels?.age, v.labels?.descriptive || v.labels?.description].filter(Boolean).join('، ') })).sort((a, b) => b.ar - a.ar) };
+  },
+  async sample(d) { return speak(String(d.id), d.who === 'lady' ? 'أنا ليلى، المباني تتعرض للهجوم!' : 'احتموا! نحتاج إسنادًا!', d.who !== 'lady'); },
+  async make(d) { const j = jobs.find(j => j.k === d.k); if (!j) throw new Bad('عبارة غير معروفة', 'other'); await writeFile(path.join(out, j.k + '.mp3'), await speak(String(d.id), j.who === 'lady' ? j.text + '.' : j.text, j.who !== 'lady')); made[j.k] = String(d.id); await record(); return { ok: 1 }; },
+};
+const server = http.createServer(async (q, r) => {
+  const send = (c, t, b) => { r.writeHead(c, { 'Content-Type': t, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); r.end(b); }, port = server.address().port, u = new URL(q.url, 'http://x');
+  try {
+    if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(q.headers.host)) return send(403, 'text/plain', 'no');
+    if (q.method === 'GET' && u.pathname === '/' + token) return send(200, 'text/html; charset=utf-8', (await readFile(path.join(here, 'voice.html'), 'utf8')).replace('__TOKEN__', token));
+    const f = u.pathname.match(/^\/voice\/(\w+)\.mp3$/); if (q.method === 'GET' && f && jobs.some(j => j.k === f[1])) return send(200, 'audio/mpeg', await readFile(path.join(out, f[1] + '.mp3')));
+    const m = u.pathname.match(/^\/api\/(\w+)$/); if (q.method !== 'POST' || !m || !Object.hasOwn(api, m[1]) || q.headers['x-token'] !== token) return send(404, 'text/plain', 'no');
+    const a = await api[m[1]](await body(q)); Buffer.isBuffer(a) ? send(200, 'audio/mpeg', a) : send(200, 'application/json', JSON.stringify(a));
+  } catch (e) { send(e instanceof Bad ? 400 : 500, 'application/json', JSON.stringify({ error: e instanceof Bad ? e.message : 'خطأ في الأداة: ' + e.message, code: e.code })); }
+});
+server.listen(+process.env.PORT || 0, '127.0.0.1', () => {
+  const url = `http://127.0.0.1:${server.address().port}/${token}`;
+  console.log('\n  Frostline voice maker is running.\n\n  A page should open in your browser. If it does not, open this address:\n\n  ' + url + '\n\n  Keep this window open while you work. Close it when you finish.\n');
+  if (process.env.NO_OPEN) return; const [c, a] = process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+  const p = spawn(c, a, { stdio: 'ignore', detached: true }); p.on('error', () => { }); p.unref();
+});
