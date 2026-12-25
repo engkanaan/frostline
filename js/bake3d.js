@@ -26,7 +26,7 @@ function raster(P, Wd, Ht, z, id, val) { // مثلث بعمق؛ يحتفظ بأ�
   const X0 = Math.max(0, Math.floor(Math.min(x0, x1, x2))), X1 = Math.min(Wd - 1, Math.ceil(Math.max(x0, x1, x2))), Y0 = Math.max(0, Math.floor(Math.min(y0, y1, y2))), Y1 = Math.min(Ht - 1, Math.ceil(Math.max(y0, y1, y2)));
   for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) { const X = x + .5, Y = y + .5, b = ((X - x0) * (y2 - y0) - (x2 - x0) * (Y - y0)) / A, c = ((x1 - x0) * (Y - y0) - (X - x0) * (y1 - y0)) / A; if (b < -1e-4 || c < -1e-4 || b + c > 1.0001) continue; const d = d0 + (d1 - d0) * b + (d2 - d0) * c, i = y * Wd + x; if (d > z[i]) { z[i] = d; if (id) id[i] = val; } }
 }
-function bake(m, w, h, ground = true) { // يعيد لوحة بنفس شكل sprite
+function bake(m, w, h, ground = true) { // يعيد لوحة بنفس شكل sprite. ground: 2 تعني الظل وحده، ليوضع تحت رسمة محسّنة
   const { kx, kz, L, SS: s } = B3, Wd = Math.ceil(w * s), Ht = Math.ceil(h * s), N = Wd * Ht, z = new Float32Array(N).fill(-1e9), id = new Int32Array(N).fill(-1), sx = L[0] / L[2], sy = L[1] / L[2], cx = w / 2, cy = h / 2;
   // خريطة الظل من جهة الضوء، بهامش حول الصورة
   const M = 40, q = 2, SW = Math.ceil((w + M * 2) * q), SH = Math.ceil((h + M * 2) * q), sh = new Float32Array(SW * SH).fill(-1);
@@ -36,6 +36,7 @@ function bake(m, w, h, ground = true) { // يعيد لوحة بنفس شكل spr
   for (let i = 0; i < N; i++) {
     const X = (i % Wd + .5) / s - cx, Y = ((i / Wd | 0) + .5) / s - cy, j = i * 4;
     if (id[i] < 0) { if (!ground) continue; const l = lit(X, Y, 0); if (l < 1) { D[j] = 12; D[j + 1] = 18; D[j + 2] = 20; D[j + 3] = 88 * (1 - l); } continue; }
+    if (ground === 2) { D[j] = 12; D[j + 1] = 18; D[j + 2] = 20; D[j + 3] = 88; continue; }
     const t = m.t[id[i]], zz = (z[i] - kx * X - kz * Y) / K, l = lit(X + kx * zz, Y + kz * zz, zz), dif = Math.max(0, t.n[0] * L[0] + t.n[1] * L[1] + t.n[2] * L[2]) * l, amb = .5 + t.n[2] * .16 + t.n[1] * .12 - t.n[0] * .06, ao = .8 + .2 * Math.min(1, zz / 9), k = Math.max(t.em, (amb + dif * .56) * ao);
     D[j] = Math.min(255, t.col[0] * k * (1 + dif * .04)); D[j + 1] = Math.min(255, t.col[1] * k); D[j + 2] = Math.min(255, t.col[2] * (k + (1 - dif) * .05)); D[j + 3] = 255;
   }
@@ -83,7 +84,7 @@ const PART = {
 };
 const PARTN = { tower: 32, sam: 32, radar: 24 };
 function part3(k, f, col, a) { const n = PARTN[k], i = ((Math.round(a / 6.2832 * n) % n) + n) % n, key = `P3${k}${f}${col}${i}`; let s = CACHE.get(key); if (!s) { const m = new Mesh(); PART[k](m, f, col); m.spin(i / n * 6.2832); s = bake(m, k === 'radar' ? 60 : 64, k === 'radar' ? 130 : 84, false); CACHE.set(key, s); } return s; }
-function bld3(k, f, col) { const key = 'B3' + k + f + col; let s = CACHE.get(key); if (!s) { const m = new Mesh(), d = BLDS[k]; D3[k](m, f, col); s = bake(m, d.w * TILE + 60, d.h * TILE + 96); CACHE.set(key, s); } return s; }
+function bld3(k, f, col) { const key = 'B3' + k + f + col; let s = CACHE.get(key); if (!s) { const m = new Mesh(), d = BLDS[k]; D3[k](m, f, col); const a = artOf(`${f}_${k}`), w = d.w * TILE + 60, h = d.h * TILE + 96; s = bake(m, w, h, a ? 2 : true); if (a) stamp(s, a, f, col); CACHE.set(key, s); } return s; }
 // بيت بسقف جملوني؛ v النوع، on إن كان فيه جنود
 function house3(w, h, v, snow, on, st = 0) {
   const key = `H3${w}${h}${v}${snow ? 1 : 0}${on ? 1 : 0}${st}`; let s = CACHE.get(key); if (s) return s; const m = new Mesh(), wall = ['#dccfb4', '#bd9377', '#ccd2cb', '#d2be92'][v], roof = ['#a8503c', '#5f6f7a', '#7d5a45', '#8f4a4f'][v], A = w * TILE - 12, B = h * TILE - 16, H = w > 2 ? 22 : 16, wc = on ? '#ffd98a' : '#4a6470', e = on ? 1 : .55;

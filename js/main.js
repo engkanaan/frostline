@@ -306,6 +306,7 @@ if (window.claude && window.claude.use) window.claude.use('tts').then(t => { if 
 $('bVoice').onclick = () => { wake(); Snd.cool.hello = 0; if (Snd.mode < 2) { Snd.mode = 2; store.set('sound', 2); paintSound(); } Snd.announce('hello', true); const rec = Object.keys(CLIPS).length, v = rec ? null : Snd.lady(); $('voiceNote').textContent = rec ? 'صوت ليلى مسجل داخل اللعبة.' : v ? 'الصوت: ' + v.name : 'لا يوجد صوت نسائي عربي في هذا المتصفح، فستظهر عبارات ليلى مكتوبة مع نغمة. متصفح Edge فيه أصوات مناسبة.'; };
 $('start').onclick = () => { wake(); Net.host && Net.state === 'lobby' ? Net.start() : begin(); }; $('resume').onclick = () => { wake(); const s = store.get('save'); if (s) begin(s); };
 { const m = location.hash.match(/room=(\w{6})/i); if (m && !inClaude) { paintRoom.code = m[1].toUpperCase(); setTimeout(() => { $('friends').scrollIntoView({ block: 'center' }); (opt.name ? $('room').querySelector('[data-a=join]') : $('rName'))?.focus({ preventScroll: true }); }, 300); } }
+{ let T; globalThis.artReady = () => { clearTimeout(T); T = setTimeout(() => { treeFac = ''; paintTree(); if (running) refresh(true); }, 60); }; } // رسوم محسّنة وصلت: أعد رسم الأزرار والدليل
 paintMenu(); if (document.fonts) document.fonts.ready.then(hero);
 // عند نشر نسخة جديدة أثناء اللعب تعود المعركة إلى مكانها
 const hot = window.claude?.hot; hot?.snapshot?.(() => running && !G.over && !Net.play ? { save: saveGame() } : {}); const boot = d => { if (d?.save) begin(d.save); }; hot?.ready ? hot.ready(boot) : boot(hot?.data);

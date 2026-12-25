@@ -11,7 +11,21 @@ const lite = (c, t) => mix(c, '#ffffff', t), dark = (c, t) => mix(c, '#0c1418', 
 // ---------- صور الوحدات (مخزّنة) ----------
 const CACHE = new Map(), SS = 3;
 function sprite(key, w, h, draw) { let s = CACHE.get(key); if (!s) { s = mkc(w * SS, h * SS); const c = s.getContext('2d'); c.scale(SS, SS); c.translate(w / 2, h / 2); c.lineJoin = 'round'; draw(c); s.W = w; s.H = h; CACHE.set(key, s); } return s; }
-const put = (c, s, x, y, a) => { c.save(); c.translate(x, y); if (a) c.rotate(a); c.drawImage(s, -s.W / 2, -s.H / 2, s.W, s.H); c.restore(); };
+// رسوم محسّنة من art/art.js: تحل محل الرسمة الأصلية إن وُجدت، ويُستبدل فيها لون الفريق
+const artOf = k => { const a = ART[k]; return a && a.img && a.img.naturalWidth ? a : null; };
+const hsl = (r, g, b) => { r /= 255; g /= 255; b /= 255; const M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m, l = (M + m) / 2; if (!d) return [0, 0, l]; return [((M === r ? (g - b) / d : M === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 + 360) % 360, d / (1 - Math.abs(2 * l - 1)), l]; };
+function tint(a, f, col) { // نسخة الرسمة بلون لاعب آخر
+  const base = FACTIONS[f].colors[0]; if (col === base) return a.img; a.by = a.by || {}; if (a.by[col]) return a.by[col];
+  const cv = mkc(a.img.naturalWidth, a.img.naturalHeight), g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(a.img, 0, 0); const im = g.getImageData(0, 0, cv.width, cv.height), D = im.data, B = hsl(...hex(base)), C = hsl(...hex(col));
+  for (let i = 0; i < D.length; i += 4) { if (D[i + 3] < 8) continue; const [h, s, l] = hsl(D[i], D[i + 1], D[i + 2]); let dh = Math.abs(h - B[0]); if (dh > 180) dh = 360 - dh; const near = clamp((36 - dh) / 12, 0, 1) * clamp((s - .17) / .12, 0, 1); if (!near) continue; const S = clamp(s * C[1] / B[1], 0, 1), L = clamp(l * (1 + (C[2] / B[2] - 1) * .8), 0, 1), c = (1 - Math.abs(2 * L - 1)) * S; for (let q = 0; q < 3; q++) { const t = (C[0] / 60 + [0, 4, 2][q]) % 6, v = (L + c * (clamp(Math.abs(t - 3) - 1, 0, 1) - .5)) * 255; D[i + q] += (v - D[i + q]) * near; } }
+  g.putImageData(im, 0, 0); return a.by[col] = cv;
+}
+function stamp(s, a, f, col) { const g = s.getContext('2d'), q = s.width / s.W; g.setTransform(q, 0, 0, q, s.width / 2, s.height / 2); g.imageSmoothingQuality = 'high'; g.drawImage(tint(a, f, col), -a.x / a.s, -a.y / a.s, 512 / a.s, 512 / a.s); g.setTransform(1, 0, 0, 1, 0, 0); let p = s; s.mip = [s]; while (p.width / s.W > 1.2) { const h = mkc(p.width / 2 | 0, p.height / 2 | 0), k = h.getContext('2d'); k.imageSmoothingQuality = 'high'; k.drawImage(p, 0, 0, h.width, h.height); s.mip.push(p = h); } return s; }
+// نسخ مصغّرة من الرسوم المفصّلة: يُختار أقربها للحجم المعروض فتبقى الخطوط ناعمة
+const fit = (c, s) => { const t = c.getTransform(), z = Math.hypot(t.a, t.b) * 1.15; let b = s; for (const m of s.mip) if (m.width / s.W >= z) b = m; return b; };
+function artSprite(key, w, h, k, f, col, draw) { const a = artOf(k); if (!a) return sprite(key, w, h, draw); let s = CACHE.get(key); if (!s) { s = mkc(w * 5, h * 5); s.W = w; s.H = h; stamp(s, a, f, col); CACHE.set(key, s); } return s; }
+for (const k in ART) { const a = ART[k], i = new Image(); i.onload = () => { a.img = i; const K = k.split('_'); for (const q of [...CACHE.keys()]) if (/^(B3|b|t)/.test(q) && q.includes(K[1] + K[0])) CACHE.delete(q); if (typeof artReady === 'function') artReady(); }; i.src = a.u; }
+const put = (c, s, x, y, a) => { c.save(); c.translate(x, y); if (a) c.rotate(a); c.drawImage(s.mip ? fit(c, s) : s, -s.W / 2, -s.H / 2, s.W, s.H); c.restore(); };
 const rr = (c, x, y, w, h, r, f) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = f; c.fill(); };
 const poly = (c, p, f) => { c.beginPath(); p.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath(); c.fillStyle = f; c.fill(); };
 const circ = (c, x, y, r, f) => { c.beginPath(); c.arc(x, y, r, 0, 6.29); c.fillStyle = f; c.fill(); };
@@ -107,10 +121,10 @@ function drawUnit(c, u, x, y, fac, col) {
   if (u.para > 0) return descend(c, u, x, y, fac, col);
   if (UNITS[u.k].cat === 'inf') return infantry(c, u, x, y, fac, col);
   if (FLY[u.k]) return drawBig(c, u, x, y, fac, col);
-  const h = mix(HULL[fac], col, .34), pl = UNITS[u.k].plane, air = UNITS[u.k].cat === 'air' && !u.land, key = u.k + fac + col, b = sprite('b' + key, 72, 66, q => BODY[u.k](q, fac, col, h)), lift = liftOf(u);
+  const h = mix(HULL[fac], col, .34), pl = UNITS[u.k].plane, air = UNITS[u.k].cat === 'air' && !u.land, key = u.k + fac + col, b = artSprite('b' + key, 72, 66, `${fac}_${u.k}_body`, fac, col, q => BODY[u.k](q, fac, col, h)), lift = liftOf(u);
   c.save(); c.globalAlpha = .26; c.translate(x + (UNITS[u.k].haul ? 4 + lift * .5 : air ? 14 : 3), y + (UNITS[u.k].haul ? 5 + lift * .7 : air ? pl ? 26 : 18 : 4)); c.rotate(u.a); c.fillStyle = '#0d1416'; c.beginPath(); if (pl) { c.ellipse(0, 0, 25, 4, 0, 0, 6.29); c.ellipse(-6, 0, 6, 20, 0, 0, 6.29); } else air ? c.ellipse(0, 0, 18, 8, 0, 0, 6.29) : c.roundRect(-19, -12, 38, 24, 4); c.fill(); c.restore();
   put(c, b, x, y - lift, u.a);
-  if (TUR[u.k]) { const rec = u.cd > UNITS[u.k].cd - .12 && u.k !== 'scout' ? 3 : 0; put(c, sprite('t' + key, 72, 32, q => TUR[u.k](q, fac, col, h)), x - Math.cos(u.t) * rec, y - 1 - Math.sin(u.t) * rec, u.t); }
+  if (TUR[u.k]) { const rec = u.cd > UNITS[u.k].cd - .12 && u.k !== 'scout' ? 3 : 0; put(c, artSprite('t' + key, 72, 32, `${fac}_${u.k}_turret`, fac, col, q => TUR[u.k](q, fac, col, h)), x - Math.cos(u.t) * rec, y - 1 - Math.sin(u.t) * rec, u.t); }
   if (u.k === 'miner') { const q = Math.min(1, (u.load || 0) / UNITS.miner.cap); if (q > .03) { const v = u.val / u.load, o = v > 2.4 ? 'dia' : v > 1.4 ? 'gem' : 'gold'; c.save(); c.translate(x, y); c.rotate(u.a); for (let i = 0; i < 9 * q; i++) circ(c, -14 + (i * 7) % 19, -4.5 + (i * 5) % 9, 3, i % 2 ? ORE[o].col : dark(ORE[o].col, .25)); c.restore(); } if (u.dg) { c.save(); c.translate(x, y); c.rotate(u.a); rr(c, 20, -8, 6, 16, 2.5, '#4b5153'); c.fillStyle = '#c9cfca'; for (let i = 0; i < 4; i++) c.fillRect(21 + (R.time * 20 + i) % 4, -7 + i * 4, 2, 2.4); c.restore(); if (Math.random() < .12) R.fx.push({ k: 'smoke', x: x + Math.cos(u.a) * 24, y: y + Math.sin(u.a) * 24, r: 3, l: .5, m: .5 }); } }
   if (u.pl >= 1 && UNITS[u.k].plates) for (let i = 0; i < (u.pl | 0); i++) { c.fillStyle = '#ffe08a'; c.fillRect(x - 11 + i * 4.6, y + 19, 3.4, 2.4); }
   if (u.in && u.in.length) { const e = u.in[0].k === 'eng', X = x - Math.cos(u.a) * 9, Y = y - Math.sin(u.a) * 9 - 3; circ(c, X, Y, 4, e ? fac === 'us' ? '#f0c33c' : '#e8803a' : fac === 'us' ? '#69734c' : '#59683f'); circ(c, X - 1.2, Y - 1.3, 1.3, 'rgba(255,255,255,.5)'); }
