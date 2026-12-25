@@ -136,5 +136,20 @@
    "n_house3_3",
    "n_house4_2"
   ]
+ },
+ "us_last": {
+  "n": 3,
+  "name": "الورشة والقاعدة الأمامية ومحطة النفط",
+  "cells": [
+   "us_expand",
+   "us_fob",
+   "n_oil",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
  }
 }

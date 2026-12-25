@@ -10,7 +10,8 @@ P = {
  'su_vehicles_all': (5, veh('su', ['tank', 'react', 'quad', 'siege', 'arty', 'scout', 'cars', 'miner', 'mcu', 'repair', 'hauler', 'heli', 'fighter', 'bomber']), 'مركبات السوفييت كلها'),
  'su_buildings_a': (3, ['su_' + k for k in ('hq', 'barracks', 'power', 'depot', 'smelter', 'factory', 'radar')] + ['+us_hq', '+us_factory'], 'مباني السوفييت 1'),
  'su_buildings_b': (3, ['su_' + k for k in ('lab', 'helipad', 'airfield', 'tower', 'sam', 'expand', 'fob')] + ['+us_hq', '+us_factory'], 'مباني السوفييت 2'),
- 'rest_buildings': (3, ['us_expand', 'us_fob', 'n_oil', 'n_house0_2', 'n_house0_3', 'n_house1_3', 'n_house2_2', 'n_house3_3', 'n_house4_2'], 'مبنيان أمريكيان، والبيوت، ومحطة النفط') }
+ 'rest_buildings': (3, ['us_expand', 'us_fob', 'n_oil', 'n_house0_2', 'n_house0_3', 'n_house1_3', 'n_house2_2', 'n_house3_3', 'n_house4_2'], 'مبنيان أمريكيان، والبيوت، ومحطة النفط') ,
+ 'us_last': (3, ['us_expand', 'us_fob', 'n_oil', '+us_hq', '+us_factory', '+us_smelter', '+us_depot', '+us_radar', '+us_airfield'], 'الورشة والقاعدة الأمامية ومحطة النفط') }
 ART = json.loads(open(os.path.join(here, '../../art/art.js'), encoding='utf8').read().split('Object.assign(ART, ', 1)[1].rsplit(');', 1)[0]); packs = {}
 import base64, io
 for id, (n, L, name) in P.items():

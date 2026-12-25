@@ -24,7 +24,7 @@ function stamp(s, a, f, col) { const g = s.getContext('2d'), q = s.width / s.W; 
 // نسخ مصغّرة من الرسوم المفصّلة: يُختار أقربها للحجم المعروض فتبقى الخطوط ناعمة
 const fit = (c, s) => { const t = c.getTransform(), z = Math.hypot(t.a, t.b) * 1.15; let b = s; for (const m of s.mip) if (m.width / s.W >= z) b = m; return b; };
 function artSprite(key, w, h, k, f, col, draw) { const a = artOf(k); if (!a) return sprite(key, w, h, draw); let s = CACHE.get(key); if (!s) { s = mkc(w * 5, h * 5); s.W = w; s.H = h; stamp(s, a, f, col); CACHE.set(key, s); } return s; }
-for (const k in ART) { const a = ART[k], i = new Image(); i.onload = () => { a.img = i; const K = k.split('_'); for (const q of [...CACHE.keys()]) if (/^(B3|b|t)/.test(q) && q.includes(K[1] + K[0]) || q.startsWith("LD" + K[1])) CACHE.delete(q); FRAMES.clear(); if (typeof skinDone !== 'undefined') for (const q in skinDone) delete skinDone[q]; if (typeof artReady === 'function') artReady(); }; i.src = a.u; }
+for (const k in ART) { const a = ART[k], i = new Image(); i.onload = () => { a.img = i; const K = k.split('_'); for (const q of [...CACHE.keys()]) if (/^(B3|b|t)/.test(q) && q.includes(K[1] + K[0]) || q.startsWith("LD" + K[1]) || K[1].startsWith("house") && q.startsWith("H3")) CACHE.delete(q); FRAMES.clear(); if (typeof skinDone !== 'undefined') for (const q in skinDone) delete skinDone[q]; if (typeof artReady === 'function') artReady(); }; i.src = a.u; }
 const put = (c, s, x, y, a) => { c.save(); c.translate(x, y); if (a) c.rotate(a); c.drawImage(s.mip ? fit(c, s) : s, -s.W / 2, -s.H / 2, s.W, s.H); c.restore(); };
 const rr = (c, x, y, w, h, r, f) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = f; c.fill(); };
 const poly = (c, p, f) => { c.beginPath(); p.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath(); c.fillStyle = f; c.fill(); };
@@ -157,8 +157,8 @@ const NEU = { fac: 'us', col: '#c9cfc6' };
 const houseTop = b => b.y - (b.st === 1 ? b.w > 2 ? 52 : 40 : b.st === 2 ? 26 : b.st === 3 ? 30 : b.st === 4 ? 46 : b.w > 2 ? 38 : 27);
 function drawHouse(c, b, col) {
   const on = b.in && b.in.length, top = houseTop(b); put(c, house3(b.w, b.h, b.id % 4, W && W.map.def.snow, !!on, b.st || 0), b.x, b.y);
-  if (b.st === 4) { c.save(); c.translate(b.x - 10.5, b.y - 17); c.rotate(R.time * .7 + b.id); for (let i = 0; i < 4; i++) { c.rotate(1.571); c.fillStyle = '#5b4630'; c.fillRect(-1, 0, 2, 30); c.fillStyle = '#f1ead6'; c.fillRect(1, 7, 7, 22); c.strokeStyle = '#a89a7c'; c.lineWidth = .7; c.beginPath(); for (let q = 11; q < 29; q += 5) { c.moveTo(1, q); c.lineTo(8, q); } c.stroke(); } circ(c, 0, 0, 2.6, '#4d4033'); c.restore(); }
-  if (on) { c.fillStyle = '#e8ebe6'; c.fillRect(b.x - 12, top - 26, 2, 27); poly(c, [[b.x - 10, top - 26], [b.x + 7, top - 21], [b.x - 10, top - 15]], col); }
+  if (b.st === 4) { c.save(); artOf('n_house4_2') ? c.translate(b.x, b.y - 27) : c.translate(b.x - 10.5, b.y - 17); c.rotate(R.time * .7 + b.id); for (let i = 0; i < 4; i++) { c.rotate(1.571); c.fillStyle = '#5b4630'; c.fillRect(-1, 0, 2, 30); c.fillStyle = '#f1ead6'; c.fillRect(1, 7, 7, 22); c.strokeStyle = '#a89a7c'; c.lineWidth = .7; c.beginPath(); for (let q = 11; q < 29; q += 5) { c.moveTo(1, q); c.lineTo(8, q); } c.stroke(); } circ(c, 0, 0, 2.6, '#4d4033'); c.restore(); }
+  if (on) { const X = b.st === 4 && artOf('n_house4_2') ? b.x - 1 : b.x - 12; c.fillStyle = '#e8ebe6'; c.fillRect(X, top - 26, 2, 27); poly(c, [[X + 2, top - 26], [X + 19, top - 21], [X + 2, top - 15]], col); }
 }
 // تربة الحقل: بقع متداخلة تذوب في العشب، فيظهر الحقل رقعة واحدة لا مربعات
 const oreHash = o => (Math.imul(o.x * 374761 + o.y * 668265, 1274126177) >>> 0) / 4294967296, oreAt = o => { const h = oreHash(o); return [(o.x + .5) * TILE + (h - .5) * 15, (o.y + .5) * TILE + ((h * 17) % 1 - .5) * 13]; };
