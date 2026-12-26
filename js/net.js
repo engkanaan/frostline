@@ -4,14 +4,17 @@ const Wire = {
   url: 'wss://0.peerjs.com/peerjs',
   ice: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }],
   rid(n) { const A = 'abcdefghjkmnpqrstuvwxyz23456789', b = crypto.getRandomValues(new Uint8Array(n)); return [...b].map(x => A[x % A.length]).join(''); },
-  // خادم التعارف
+  // خادم التعارف. نبضه من العامل الخلفي، لأن المتصفح يبطّئ مؤقتات الصفحة المخفية فيسقط الخادم غرفة من ذهب ليرسل الرابط
+  ticks: new Set(),
   signal(id, on) {
-    const token = this.rid(10); let ws, beat, dead = false, tries = 0; const go = () => {
-      if (dead) return; try { ws = new WebSocket(`${this.url}?key=peerjs&id=${id}&token=${token}&version=1.5.4`); } catch { dead = true; on.fail('net'); return; }
-      ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.type === 'OPEN') { tries = 0; clearInterval(beat); beat = setInterval(() => { if (ws.readyState === 1) ws.send('{"type":"HEARTBEAT"}'); }, 5000); on.open(); } else if (m.type === 'ID-TAKEN') { dead = true; ws.close(); on.fail('taken'); } else if (m.type === 'ERROR' || m.type === 'INVALID-KEY') { dead = true; ws.close(); on.fail('net'); } else on.msg(m); };
-      ws.onclose = () => { clearInterval(beat); if (!dead) { if (++tries > 6 && on.fail) on.fail('net'); setTimeout(go, Math.min(12000, 600 * 2 ** tries)); } };
-    }; go();
-    return { send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }, close() { dead = true; clearInterval(beat); try { ws.close(); } catch {} } };
+    const token = this.rid(10); let ws = null, dead = false, tries = 0, beat = 0, next = 0, born = 0; const end = w => { dead = true; this.ticks.delete(tick); try { ws.close(); } catch {} if (w) on.fail(w); };
+    const go = () => {
+      if (dead) return; next = 0; born = Date.now(); let s; try { s = ws = new WebSocket(`${this.url}?key=peerjs&id=${id}&token=${token}&version=1.5.4`); } catch { return end('net'); }
+      s.onmessage = e => { if (s !== ws || dead) return; let m; try { m = JSON.parse(e.data); } catch { return; } if (m.type === 'OPEN') { tries = 0; born = 0; on.open(); } else if (m.type === 'ID-TAKEN') end('taken'); else if (m.type === 'ERROR' || m.type === 'INVALID-KEY') s.close(); else on.msg(m); };
+      s.onclose = () => { if (s !== ws || dead) return; ws = null; if (on.down) on.down(); if (++tries > 6) { on.fail('net'); if (dead) return; } next = Date.now() + Math.min(12000, 600 * 2 ** tries); };
+    }, tick = now => { if (next && now >= next) go(); else if (ws && ws.readyState === 1 && now - beat > 5000) { beat = now; ws.send('{"type":"HEARTBEAT"}'); } else if (ws && born && now - born > 12000) { const s = ws; born = 0; s.close(); s.onclose(); } };
+    this.ticks.add(tick); go();
+    return { send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }, close() { end(); }, kick() { if (next) go(); } };
   },
   // اتصال واحد بين جهازين. الرسائل الكبيرة تُقطّع
   link(sig, dst) {
@@ -30,35 +33,41 @@ const Wire = {
 };
 
 const Net = {
-  state: 'off', host: false, play: false, code: '', me: 0, seats: [], cfg: {}, q: [], cmds: [], hold: null, acc: 0, stall: 0, sigs: null, conn: null, prints: new Map(), syncs: 0, ui: {}, id: '',
+  state: 'off', host: false, play: false, code: '', me: 0, seats: [], cfg: {}, q: [], cmds: [], hold: null, waiting: 0, down: false, acc: 0, stall: 0, sigs: null, conn: null, prints: new Map(), syncs: 0, ui: {}, id: '',
   // بصمة القواعد: لاعبان بنسختين مختلفتين من اللعبة لا يمكن أن تتطابق معركتهما
   get print() { let h = 7; for (const c of [newGame, step, stepUnit, stepBld, stepMiner, stepPlane, aiThink, hurt, fire, order, exec, production, go, separate, buildMap].map(String).join('').replace(/\r/g, '') + JSON.stringify([UNITS, BLDS, FACTIONS, DMG, LEVELS, RANK, ORE, POWER, WORK])) h = Math.imul(h, 31) + c.charCodeAt(0) | 0; return h; },
   tidy: s => String(s || '').replace(/[<>&"'`\\]/g, '').trim().slice(0, 14) || 'لاعب',
   // ---------- الغرفة ----------
-  create(name, fac, cfg) {
-    this.leave(); Object.assign(this, { state: 'busy', host: true, me: 0, cfg, code: Wire.rid(6).toUpperCase(), seats: [{ name: this.tidy(name), fac }] }); const links = new Map();
+  // رمز المضيف ثابت على جهازه: الرابط الذي أرسله مرة يصلح كل مرة، وتحديث الصفحة يعيد فتح الغرفة نفسها
+  mine(c) { try { if (c) localStorage.setItem('frostline.code', c); else return /^[A-Z0-9]{6}$/.test(c = localStorage.getItem('frostline.code')) ? c : ''; } catch {} return ''; },
+  flag(v) { try { if (v === undefined) return sessionStorage.getItem('frostline.host') === '1'; v ? sessionStorage.setItem('frostline.host', '1') : sessionStorage.removeItem('frostline.host'); } catch {} return false; },
+  create(name, fac, cfg, n = 0) {
+    this.leave(); let code = n > 3 ? '' : this.mine(); if (!code) { code = Wire.rid(6).toUpperCase(); if (!n) this.mine(code); }
+    Object.assign(this, { state: 'busy', host: true, me: 0, cfg, code, seats: [{ name: this.tidy(name), fac }] }); const links = new Map();
     this.sigs = Wire.signal('frostline-' + this.code.toLowerCase(), {
-      open: () => { if (this.state === 'busy') { this.state = 'lobby'; this.ui.room(); } }, fail: w => { if (this.state === 'busy') w === 'taken' ? this.create(name, fac, this.cfg) : this.fail('تعذر الوصول إلى خادم الغرف. تأكد من الإنترنت ثم أعد المحاولة.'); },
+      open: () => { this.down = false; if (this.state === 'busy') { this.state = 'lobby'; this.flag(true); } this.ui.room(); }, down: () => { this.down = true; this.ui.room(); }, fail: w => { if (this.state === 'busy') w === 'taken' ? this.rt = setTimeout(() => this.create(name, this.seats[0].fac, this.cfg, n + 1), 1500) : this.fail('تعذر الوصول إلى خادم الغرف. تأكد من الإنترنت ثم أعد المحاولة.'); },
       msg: m => { if (!m.src) return; let L = links.get(m.src); if (m.type === 'OFFER') { if (L || links.size > 40) return; L = Wire.link(this.sigs, m.src); links.set(m.src, L); L.onmsg = d => this.greet(L, d); L.gone = L.onclose = () => links.delete(m.src); setTimeout(() => { if (!L.open) L.close(); }, 30000); } if (L) L.signal(m); },
     }); this.ui.room();
   },
   join(code, name, fac) {
     code = String(code).toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 6) { this.ui.note('الرمز 6 حروف وأرقام إنجليزية.'); return; }
     this.leave(); let id = ''; try { const s = JSON.parse(sessionStorage.getItem('frostline.seat')); if (s && s.code === code) id = s.id; } catch {} this.id = id || Wire.rid(16); try { sessionStorage.setItem('frostline.seat', JSON.stringify({ code, id: this.id })); } catch {}
-    Object.assign(this, { state: 'busy', host: false, code, name: this.tidy(name), fac }); this.dial(); this.ui.room();
+    Object.assign(this, { state: 'busy', host: false, code, name: this.tidy(name), fac, waiting: 0 }); this.dial(); this.ui.room();
   },
   dial() { // الضيف يتصل بالمضيف
     const dst = 'frostline-' + this.code.toLowerCase(), again = this.play; let done = false; if (this.sigs) this.sigs.close(); if (this.conn) this.conn.close(true); this.conn = null;
-    const bad = t => { if (done) return; done = true; clearTimeout(T); sig.close(); if (L) L.close(true); if (this.sigs !== sig) return; if (again && this.play) this.redial(); else this.fail(t); }; let L = null;
+    const bad = (t, absent) => { if (done) return; done = true; clearTimeout(T); sig.close(); if (L) L.close(true); if (this.sigs !== sig) return; if (again && this.play) this.redial(); else if (absent || this.waiting && !L) this.await(); else this.fail(t); }; let L = null;
     const T = setTimeout(() => bad(L ? 'لم ينجح الاتصال المباشر بينكما. جرّبا شبكة أخرى، أو نقطة اتصال من الجوال.' : 'تعذر الوصول إلى خادم الغرف. تأكد من الإنترنت ثم أعد المحاولة.'), 25000);
-    const sig = this.sigs = Wire.signal('fl-' + Wire.rid(16), { fail: () => bad('تعذر الوصول إلى خادم الغرف. تأكد من الإنترنت ثم أعد المحاولة.'), msg: m => { if (m.type === 'EXPIRE' || m.type === 'LEAVE') bad('لا توجد غرفة بهذا الرمز الآن. تأكد من الرمز، وأن صديقك ما زال في الغرفة.'); else if (L && m.src === dst) L.signal(m); },
-      open: () => { if (L) return; L = this.conn = Wire.link(sig, dst); L.onopen = () => { done = true; clearTimeout(T); sig.close(); L.send({ t: 'hi', v: this.print, id: this.id, name: this.name, fac: this.fac }); }; L.onmsg = m => { if (this.conn === L) this.fromHost(m); }; L.onclose = () => { if (!done) return bad('لم ينجح الاتصال المباشر بينكما. جرّبا شبكة أخرى، أو نقطة اتصال من الجوال.'); if (this.conn !== L) return; this.conn = null; if (this.play && !G.over) { this.lostAt = Date.now(); this.setHold({ why: 'me' }); this.redial(); } else this.fail('انقطع الاتصال بالمضيف.'); }; L.offer(); } });
+    const sig = this.sigs = Wire.signal('fl-' + Wire.rid(16), { fail: () => bad('تعذر الوصول إلى خادم الغرف. تأكد من الإنترنت ثم أعد المحاولة.'), msg: m => { if (m.type === 'EXPIRE' || m.type === 'LEAVE') bad('', true); else if (L && m.src === dst) L.signal(m); },
+      open: () => { if (L) return; L = this.conn = Wire.link(sig, dst); L.onopen = () => { done = true; clearTimeout(T); sig.close(); L.send({ t: 'hi', v: this.print, id: this.id, name: this.name, fac: this.fac }); }; L.onmsg = m => { if (this.conn === L) this.fromHost(m); }; L.onclose = () => { if (!done) return bad('لم ينجح الاتصال المباشر بينكما. جرّبا شبكة أخرى، أو نقطة اتصال من الجوال.'); if (this.conn !== L) return; this.conn = null; if (this.play && !G.over) { this.lostAt = Date.now(); this.setHold({ why: 'me' }); this.redial(); } else if (this.play) this.fail('انقطع الاتصال بالمضيف.'); else this.await(); }; L.offer(); } });
   },
+  // الغرفة غير مفتوحة الآن: ننتظر المضيف ونعيد المحاولة وحدنا بدل رفض الضيف
+  await() { if (!this.waiting) this.waiting = Date.now(); if (Date.now() - this.waiting > 18e5) return this.fail('لم تُفتح الغرفة. اتفق مع صديقك على وقت ثم أعد المحاولة.'); Object.assign(this, { state: 'busy', seats: [] }); clearTimeout(this.rt); this.rt = setTimeout(() => { if (this.state === 'busy' && !this.host) this.dial(); }, 1500); this.ui.room(); },
   redial() { if (Date.now() - (this.lostAt || 0) > 120000) return this.fail('لم نستطع العودة إلى المعركة.'); clearTimeout(this.rt); this.rt = setTimeout(() => { if (this.play && !this.conn) this.dial(); }, 2500); },
   fail(t) { const was = this.play; this.leave(); this.ui.note(t); if (was) this.ui.gone(t); },
-  leave() {
-    if (this.host) this.cast({ t: 'bye' }); else if (this.conn) this.conn.send({ t: 'bye' });
-    clearTimeout(this.rt); const cs = [this.conn, ...this.seats.map(s => s.conn)], sg = this.sigs; Object.assign(this, { state: 'off', play: false, host: false, conn: null, sigs: null, seats: [], q: [], cmds: [], hold: null }); for (const c of cs) if (c) c.close(true); if (sg) sg.close(); this.ui.room();
+  leave(soft) { // soft: الصفحة تُحدَّث، والغرفة ستعود
+    if (!soft) this.flag(false); if (this.host) this.cast(soft && !this.play ? { t: 'brb' } : { t: 'bye' }); else if (this.conn) this.conn.send({ t: 'bye' });
+    clearTimeout(this.rt); const cs = [this.conn, ...this.seats.map(s => s.conn)], sg = this.sigs; Object.assign(this, { state: 'off', play: false, host: false, conn: null, sigs: null, seats: [], q: [], cmds: [], hold: null, waiting: 0, down: false }); for (const c of cs) if (c) c.close(true); if (sg) sg.close(); this.ui.room();
   },
   cast(m) { const s = JSON.stringify(m); for (const p of this.seats) if (p.conn) p.conn.send(s); },
   // المضيف يستقبل قادمًا جديدًا، أو عائدًا بعد انقطاع
@@ -100,8 +109,8 @@ const Net = {
   toggleHold(on) { if (this.host) this.setHold(on ? { why: 'user', by: this.seats[0].name } : null); else if (this.conn) this.conn.send({ t: 'hold', on }); },
   setHold(h) { if (this.host) { while (this.play && this.q.length && !G.over) this.one(); const l = this.seats.find((s, i) => i && !s.conn && !s.gone && G.players[i].alive); if (l) h = { why: 'lost', by: l.name }; this.cast({ t: 'held', h }); } this.hold = h; this.ui.hold(h); },
   fromHost(m) {
-    if (m.t === 'bye') return this.fail('أغلق المضيف الغرفة.'); if (m.t === 'no') return this.fail({ ver: 'نسختك من اللعبة تختلف عن نسخة المضيف. افتحا الرابط نفسه، أو نزّلا الملف نفسه.', full: 'الغرفة ممتلئة: 4 لاعبين كحد أقصى.', busy: 'بدأت المعركة في هذه الغرفة. انتظر نهايتها.' }[m.why] || 'رفض المضيف الدخول.');
-    if (m.t === 'lobby' && Array.isArray(m.seats)) { this.seats = m.seats.slice(0, 4).map(s => ({ name: this.tidy(s.name), fac: s.fac === 'su' ? 'su' : 'us' })); this.me = m.you | 0; const c = m.cfg || {}; this.cfg = { map: String(c.map), size: SIZES[c.size] ? c.size : 'm', level: LEVELS[c.level] ? c.level : 'normal', funds: +c.funds || 1500, coop: !!c.coop, bots: c.bots | 0 }; if (!this.play) this.state = 'lobby'; return this.ui.room(); }
+    if (m.t === 'brb' && !this.play) { const c = this.conn; this.conn = null; if (c) c.close(true); return this.await(); } if (m.t === 'bye') return this.fail('أغلق المضيف الغرفة.'); if (m.t === 'no') return this.fail({ ver: 'نسختك من اللعبة تختلف عن نسخة المضيف. افتحا الرابط نفسه، أو نزّلا الملف نفسه.', full: 'الغرفة ممتلئة: 4 لاعبين كحد أقصى.', busy: 'بدأت المعركة في هذه الغرفة. انتظر نهايتها.' }[m.why] || 'رفض المضيف الدخول.');
+    if (m.t === 'lobby' && Array.isArray(m.seats)) { this.seats = m.seats.slice(0, 4).map(s => ({ name: this.tidy(s.name), fac: s.fac === 'su' ? 'su' : 'us' })); this.me = m.you | 0; const c = m.cfg || {}; this.cfg = { map: String(c.map), size: SIZES[c.size] ? c.size : 'm', level: LEVELS[c.level] ? c.level : 'normal', funds: +c.funds || 1500, coop: !!c.coop, bots: c.bots | 0 }; if (!this.play) this.state = 'lobby'; this.waiting = 0; return this.ui.room(); }
     if (m.t === 'start') { const o = m.opt; if (!o || !/^(rnd:\d+|[a-z]+)$/.test(o.map) || JSON.stringify(m).includes('<')) return this.fail('رسالة غير مفهومة من المضيف.'); return this.launch(o, m.you | 0, m.s); }
     if (!this.play) return; if (m.t === 'n') this.q.push({ c: m.c }, {}); if (m.t === 'sync' && !JSON.stringify(m).includes('<')) this.q.push({ s: m.s }); if (m.t === 'held') this.setHold(m.h);
   },
@@ -125,5 +134,5 @@ const Net = {
   },
 };
 // المتصفح يبطّئ الصفحة المخفية؛ عامل خلفي يبقي المعركة مستمرة لصديقك حين تبدّل التبويب
-{ let w = null, last = 0; const beat = () => { const t = performance.now(), dt = Math.min(1.5, (t - last) / 1000); last = t; if (Net.play && document.hidden) Net.advance(dt); };
+{ let w = null, last = 0; const beat = () => { const now = Date.now(); for (const f of [...Wire.ticks]) f(now); const t = performance.now(), dt = Math.min(1.5, (t - last) / 1000); last = t; if (Net.play && document.hidden) Net.advance(dt); };
   if (typeof document !== 'undefined') { try { w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),100)'], { type: 'text/javascript' }))); w.onmessage = beat; w.onerror = () => { w.onerror = null; setInterval(beat, 250); }; } catch { setInterval(beat, 250); } } }

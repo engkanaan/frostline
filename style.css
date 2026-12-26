@@ -84,7 +84,11 @@ h2{font-size:17px;font-weight:700;margin-bottom:8px}
 #room li{background:#1a2429;border-radius:6px;padding:10px 14px;border-bottom:4px solid #5c6b71}
 #room li.us{border-color:var(--us)}#room li.su{border-color:var(--su)}
 #room li b{display:block}#room li span{font-size:14px;color:var(--mut)}
-.hosting #resume,.hosting .solo,.guest .solo,.guest #setup .grp:not(#friends),.guest #setup .key,.guest .go{display:none}
+.hosting #resume,.hosting .solo,.guest .solo,.guest #setup .grp:not(#friends),.guest #setup .key,.guest .go,.invited #setup .grp:not(#friends),.invited #setup .key,.invited .go{display:none}
+.ro.inv{grid-template-columns:1fr auto}
+#room .big{background:var(--fac);font:400 26px/1.2 Lalezar,sans-serif;padding:8px 36px}
+#room .big:hover{filter:brightness(1.15)}
+.alt{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:16px;color:var(--mut);font-size:15px}.alt b{color:var(--ink);letter-spacing:.08em}
 #wait{position:absolute;top:84px;left:50%;transform:translateX(-50%);background:#10181ce6;border-radius:6px;padding:8px 18px;z-index:3}
 .ghost{border:2px solid #60737b;background:none;flex:0 1 auto;font-weight:600}
 #how{padding-bottom:48px}
@@ -206,7 +210,7 @@ h2{font-size:17px;font-weight:700;margin-bottom:8px}
  .tools button{padding:2px 7px}
  #sheet dl{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@media(max-width:640px){.ro,.ro.two{grid-template-columns:1fr}.ro .bots{flex-wrap:wrap}}
+@media(max-width:640px){.ro,.ro.two,.ro.inv{grid-template-columns:1fr}.ro .bots{flex-wrap:wrap}}
 
 /* اللوحة الجانبية. النقوش من js/skin.js */
 #game.side{flex-direction:row;--w:clamp(300px,23vw,352px)}
