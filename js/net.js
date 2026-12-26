@@ -32,7 +32,7 @@ const Wire = {
 const Net = {
   state: 'off', host: false, play: false, code: '', me: 0, seats: [], cfg: {}, q: [], cmds: [], hold: null, acc: 0, stall: 0, sigs: null, conn: null, prints: new Map(), syncs: 0, ui: {}, id: '',
   // بصمة القواعد: لاعبان بنسختين مختلفتين من اللعبة لا يمكن أن تتطابق معركتهما
-  get print() { let h = 7; for (const c of [newGame, step, stepUnit, stepBld, stepMiner, stepPlane, aiThink, hurt, fire, order, exec, production, go, separate, buildMap].map(String).join('').replace(/\r/g, '') + JSON.stringify([UNITS, BLDS, FACTIONS, DMG, LEVELS, RANK, ORE])) h = Math.imul(h, 31) + c.charCodeAt(0) | 0; return h; },
+  get print() { let h = 7; for (const c of [newGame, step, stepUnit, stepBld, stepMiner, stepPlane, aiThink, hurt, fire, order, exec, production, go, separate, buildMap].map(String).join('').replace(/\r/g, '') + JSON.stringify([UNITS, BLDS, FACTIONS, DMG, LEVELS, RANK, ORE, POWER, WORK])) h = Math.imul(h, 31) + c.charCodeAt(0) | 0; return h; },
   tidy: s => String(s || '').replace(/[<>&"'`\\]/g, '').trim().slice(0, 14) || 'لاعب',
   // ---------- الغرفة ----------
   create(name, fac, cfg) {

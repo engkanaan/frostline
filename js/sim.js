@@ -136,6 +136,10 @@ function gap(u, t) { // المسافة إلى حافة الهدف
 const rangeOf = e => (isB(e) ? BLDS[e.k].range : UNITS[e.k].range * (UNITS[e.k].dmg ? FACTIONS[G.players[e.o].fac].range : 1) * (e.dig >= 1 ? 1.25 : 1)) * TILE * RANK.range[e.rank || 0];
 const wpn = e => isB(e) ? BLDS[e.k].w8 : UNITS[e.k].w;
 const canHit = (e, t) => { const w = wpn(e); return !!w && DMG[w][armOf(t)] > 0; };
+// الزمن بالثواني عند طاقة كافية، والسرعة الحالية مع العجز
+const timeOf = (p, k) => (BLDS[k] || UNITS[k]).time || Math.max(1, costOf(p, k) / WORK), pace = p => p.low ? clamp(p.sup / (p.use || 1) * POWER.top, POWER.low, POWER.top) : 1;
+// المبنى الذي تخرج منه الوحدات: ما اختاره اللاعب، وإلا آخر ما بُني
+const makersOf = (o, k) => G.blds.filter(b => b.o === o && b.k === k && b.done >= 1), makerOf = (o, k) => { const L = makersOf(o, k); return L.find(b => b.pri) || L[L.length - 1]; };
 const costOf = (p, k) => Math.round((UNITS[k] ? UNITS[k].cost * (UNITS[k].flat ? 1 : FACTIONS[p.fac][(UNITS[k].tab || UNITS[k].cat) + 'Cost'] || 1) : BLDS[k].cost) / 5) * 5;
 const hasB = (o, k) => G.blds.some(b => b.o === o && b.k === k && b.done >= 1);
 const lockOf = (o, k) => { const d = UNITS[k] || BLDS[k]; if (d.fac && d.fac !== G.players[o].fac) return 'hq'; return [d.need, d.tech].find(t => t && !hasB(o, t)) || null; };
@@ -167,7 +171,7 @@ const noPlace = (o, k, tx, ty) => lockOf(o, k) ? 'lock' : building(o) >= 2 ? 'bu
 function placeBld(o, k, tx, ty) {
   const p = G.players[o];
   const no = noPlace(o, k, tx, ty); if (no) return no;
-  p.money -= BLDS[k].cost; addBld(o, k, tx, ty); return '';
+  p.money -= BLDS[k].cost; plus(p.stats, 'built'); plus(p.stats, 'spent', BLDS[k].cost); addBld(o, k, tx, ty); return '';
 }
 function noQueue(o, k) { // سبب المنع، أو فراغ
   const p = G.players[o], c = costOf(p, k), q = p.q[UNITS[k].cat];
@@ -175,9 +179,9 @@ function noQueue(o, k) { // سبب المنع، أو فراغ
   if (UNITS[k].plane && G.units.filter(u => u.o === o && UNITS[u.k].plane).length + q.filter(i => UNITS[i.k].plane).length >= 4 * G.blds.filter(b => b.o === o && b.k === 'airfield' && b.done >= 1).length) return 'pads';
   if (p.pop + p.q.inf.length + p.q.veh.length + p.q.air.length >= p.cap) return 'cap'; return '';
 }
-function enqueue(o, k) { const no = noQueue(o, k); if (no) return no; const p = G.players[o], c = costOf(p, k); p.money -= c; p.q[UNITS[k].cat].push({ k, t: 0, c }); return ''; }
+function enqueue(o, k) { const no = noQueue(o, k); if (no) return no; const p = G.players[o], c = costOf(p, k); p.money -= c; plus(p.stats, 'spent', c); p.q[UNITS[k].cat].push({ k, t: 0, c }); return ''; }
 function dequeue(o, k) {
-  const p = G.players[o], q = p.q[UNITS[k].cat]; for (let i = q.length - 1; i >= 0; i--) if (q[i].k === k) { p.money += q[i].c; q.splice(i, 1); return true; } return false;
+  const p = G.players[o], q = p.q[UNITS[k].cat]; for (let i = q.length - 1; i >= 0; i--) if (q[i].k === k) { p.money += q[i].c; plus(p.stats, 'spent', -q[i].c); q.splice(i, 1); return true; } return false;
 }
 function sellBld(b) { if (b.k === 'hq' || b.k === 'house' || b.k === 'oil' || isBase(b) && !G.blds.some(q => q !== b && q.o === b.o && isBase(q))) return; G.players[b.o].money += Math.round(BLDS[b.k].cost * .5); kill(b, -1, true); }
 
@@ -194,6 +198,7 @@ function check(o, c) { // سبب الرفض، أو فراغ إن كان الأم
     case 'sell': return own(c.id) && isB(e) && e.done >= 1 && !['hq', 'house', 'oil'].includes(e.k) && (!isBase(e) || G.blds.some(q => q !== e && q.o === o && isBase(q))) ? '' : 'no';
     case 'rep': return Array.isArray(c.ids) ? '' : 'no';
     case 'rally': return own(c.id) && isB(e) && (c.off || num(c.x) && num(c.y)) ? '' : 'no';
+    case 'prime': return own(c.id) && isB(e) && e.done >= 1 ? '' : 'no';
     case 'out': return own(c.id) && e.in && e.in.length ? '' : 'no';
     case 'dep': return own(c.id) && !isB(e) && UNITS[e.k].deploy && canDeploy(e) ? '' : 'place';
     case 'drop': return num(c.x) && num(c.y) && p.drop >= 1 && p.dropT ? '' : 'no';
@@ -209,7 +214,8 @@ function exec(o, c) {
     case 'put': return placeBld(o, c.k, c.x, c.y);
     case 'sell': sellBld(e); break;
     case 'rep': for (const i of c.ids) { const b = get(i); if (b && isB(b) && b.o === o) { b.rep = !!c.on; b.poor = 0; } } break;
-    case 'rally': if (c.off) { e.rally = null; break; } e.rally = { x: clamp(c.x, 0, W.size), y: clamp(c.y, 0, W.size) }; e.rn = 0; for (const q of G.blds) if (q.o === o && q.k === e.k) q.pri = q === e; break;
+    case 'rally': if (c.off) { e.rally = null; break; } e.rally = { x: clamp(c.x, 0, W.size), y: clamp(c.y, 0, W.size) }; e.rn = 0; if (!makersOf(o, e.k).some(q => q.pri)) e.pri = true; break;
+    case 'prime': for (const q of G.blds) if (q.o === o && q.k === e.k) q.pri = q === e; break;
     case 'out': if (e.k === 'hauler') { e.ord = null; e.dropNow = 1; } else leaveHouse(e); break;
     case 'dep': deploy(e); break;
     case 'drop': dropAt(o, c.x, c.y); break;
@@ -278,10 +284,10 @@ function order(ids, type, x, y, tid) {
   if (type === 'bridge') { const i = tid >> 1, e = W.bridges[i].ends[tid & 1]; for (const u of us) if (u.k === 'eng' || u.k === 'sapper') { setGoal(u, 'bridge', e.x, e.y); u.ord.b = i; } return; }
   if (type === 'take') { const b = get(tid); for (const u of us) if (b && u.k === 'eng') { setGoal(u, 'take', b.x, (b.ty + b.h + .5) * TILE); u.ord.id = tid; } return; }
   if (type === 'enter') { const b = get(tid); for (const u of us) if (b && u !== b && boards(u.k, b)) { setGoal(u, 'enter', b.x, isB(b) ? (b.ty + b.h + .5) * TILE : b.y); u.ord.id = tid; } return; }
-  if (type === 'atk') { for (const u of us) { const t = get(tid); if (!t) continue; if (u.dig >= 1 && canHit(u, t) && gap(u, t) <= rangeOf(u)) { u.tg = tid; continue; } if (canHit(u, t)) { digOut(u); u.ord = { t: 'atk', id: tid }; u.tg = tid; } else if (!isB(t) && flies(t)) continue; else setGoal(u, 'amove', t.x, t.y); u.stuck = 0; u.wt = 0; } return; }
+  if (type === 'atk') { for (const u of us) { const t = get(tid); if (!t) continue; if (u.dig >= 1 && canHit(u, t) && gap(u, t) <= rangeOf(u)) { u.tg = tid; continue; } if (canHit(u, t)) { digOut(u); u.ord = { t: 'atk', id: tid }; u.tg = tid; } else if (!isB(t) && flies(t)) continue; else { const a = atanD(u.y - t.y, u.x - t.x), q = Math.min(6 * TILE, dist(u, t)); setGoal(u, 'amove', t.x + cosD(a) * q, t.y + sinD(a) * q); } u.stuck = 0; u.wt = 0; } return; } // من لا يصيب الهدف يتبع الهجوم من مسافة
   const cols = Math.ceil(Math.sqrt(us.length)), sp = us.some(u => UNITS[u.k].cat !== 'inf') ? 38 : 27;
   const cx = us.reduce((s, u) => s + u.x, 0) / us.length, cy = us.reduce((s, u) => s + u.y, 0) / us.length, a = atanD(y - cy, x - cx);
-  const rank = { tank: 0, scout: 1, rifle: 1, at: 2, aa: 3, miner: 3, heli: 2, repair: 3, arty: 4 };
+  const rank = { tank: 0, scout: 1, rifle: 1, at: 2, aa: 3, miner: 3, heli: 2, repair: 4, eng: 4, mcu: 4, arty: 4 };
   us.sort((p, q) => (rank[p.k] || 0) - (rank[q.k] || 0));
   us.forEach((u, i) => {
     const row = i / cols | 0, inRow = Math.min(cols, us.length - row * cols), c = i % cols - (inRow - 1) / 2, back = -(row - (Math.ceil(us.length / cols) - 1) / 2) * sp;
@@ -291,7 +297,7 @@ function order(ids, type, x, y, tid) {
 function setGoal(u, type, x, y) {
   x = clamp(x, 12, W.size - 12); y = clamp(y, 12, W.size - 12);
   if (UNITS[u.k].cat !== 'air' && blocked(x, y)) { const [a, b] = nearestFree(x / TILE | 0, y / TILE | 0); x = (a + .5) * TILE; y = (b + .5) * TILE; }
-  digOut(u); u.ord = { t: type, x, y }; u.tg = 0; u.work = 0; u.hx = x; u.hy = y; u.stuck = 0; u.wt = 0;
+  digOut(u); u.ord = { t: type, x, y }; u.tg = 0; u.work = 0; u.stay = 0; u.hx = x; u.hy = y; u.stuck = 0; u.wt = 0;
 }
 
 // ---------- خطوة المحاكاة ----------
@@ -309,6 +315,7 @@ function step() {
   if (G.tick % 5 === 0) updateFog();
   if (G.tick % 10 === 0) { points(.5); economy(); for (const c of G.gold) if (c.a < c.m) c.a = Math.min(c.m, c.a + ORE[c.k].g * .5); for (const p of G.players) p.gavg *= .983; }
   production();
+  record();
   for (const p of G.players) if (p.ai && p.alive && (p.mind.next -= DT) <= 0) { p.mind.next = LEVELS[G.opt.level].think; aiThink(p); }
 }
 function near(x, y, r, fn) { for (let gy = (y - r) >> 7; gy <= (y + r) >> 7; gy++) for (let gx = (x - r) >> 7; gx <= (x + r) >> 7; gx++) { const c = W.grid.get(gy * 1000 + gx); if (c) for (const u of c) if (u.hp > 0) fn(u); } }
@@ -347,11 +354,11 @@ function stepUnit(u) {
     u.t = turn(u.t, ta, .22);
     const vis = sees(u.o, t);
     if (g <= R && g >= min && vis) { if (u.cd <= 0 && Math.abs(turn(u.t, ta, .01) - u.t) < .02) fire(u, t, d); if (ot !== 'move') { if (d.cat !== 'veh' && !d.turn) u.a = turn(u.a, ta, .2); return; } }
-    else if (ot === 'atk' || ot === 'amove' || (!ot && hyp(t.x - u.hx, t.y - u.hy) < 8 * TILE)) {
+    else if (ot === 'atk' || ot === 'amove' || (!ot && !(u.stay > G.time) && hyp(t.x - u.hx, t.y - u.hy) < 8 * TILE)) {
       if (g < min && ot !== 'atk') { u.tg = 0; } else { go(u, t.x, t.y, d, air); return; }
     } else if (!ot) u.tg = 0;
   } else if (d.cat === 'inf' || u.mv === 0) u.t = turn(u.t, u.a, .1);
-  if (u.ord && u.ord.t !== 'atk') { if (go(u, u.ord.x, u.ord.y, d, air)) u.ord = null; }
+  if (u.ord && u.ord.t !== 'atk') { if (go(u, u.ord.x, u.ord.y, d, air)) { if (ot === 'move' && G.time - u.hitAt < 20) u.stay = G.time + 10; u.ord = null; } } // من انسحب تحت النار لا يعود إليها وحده
   else if (!u.ord && !u.tg && hyp(u.hx - u.x, u.hy - u.y) > 90) { if (go(u, u.hx, u.hy, d, air)) { u.hx = u.x; u.hy = u.y; } }
 }
 // ---------- الخنادق ----------
@@ -472,14 +479,14 @@ function stepMiner(u, d) {
   const q = Math.min(d.mine * DT, c.a, d.cap - u.load); c.a -= q; u.load += q; u.val += q * ORE[c.k].v; u.dg = 1;
 }
 
+// عربة الصيانة: أمرك أولًا. تسير حيث أرسلتها وتُصلح ما تمر به، ثم تبحث عن المتضرر حول مكانها
 function stepRepair(u, d) {
-  let t = u.tg && get(u.tg);
-  const ok = t => t && t.hp > 0 && t.hp < t.max && t.o === u.o && t.id !== u.id && (isB(t) ? t.done >= 1 : UNITS[t.k].cat !== 'inf');
-  if (!ok(t)) { t = null; u.tg = 0; }
-  if (!t && (G.tick + u.id) % 10 === 0 && (!u.ord || u.ord.t !== 'move')) { let bd = 9 * TILE; for (const e of [...G.units, ...G.blds]) if (ok(e)) { const g = gap(u, e); if (g < bd) { bd = g; t = e; } } if (t) u.tg = t.id; }
-  if (t) { if (gap(u, t) <= d.range * TILE) { t.hp = Math.min(t.max, t.hp + d.heal * DT); u.t = turn(u.t, atanD(t.y - u.y, t.x - u.x), .3); if (G.tick % 3 === 0) W.ev.push({ t: 'weld', x: t.x, y: t.y, w: t.w || 0, x0: u.x, y0: u.y }); return; } if (!u.ord || u.ord.t !== 'move') { go(u, t.x, t.y, d, false); return; } }
-  u.t = turn(u.t, u.a, .1);
-  if (u.ord && u.ord.x !== undefined) { if (go(u, u.ord.x, u.ord.y, d, false)) u.ord = null; } else u.ord = null;
+  const go1 = u.ord && u.ord.x !== undefined, R = d.range * TILE, ok = t => t && t.hp > 0 && t.hp < t.max && t.o === u.o && t.id !== u.id && (isB(t) ? t.done >= 1 : UNITS[t.k].cat !== 'inf');
+  let t = u.tg && get(u.tg); if (!ok(t) || go1 && gap(u, t) > R) { t = null; u.tg = 0; }
+  if (!t && (G.tick + u.id) % 10 === 0) { let bd = go1 ? R : 9 * TILE; for (const e of [...G.units, ...G.blds]) if (ok(e)) { const g = gap(u, e); if (g < bd && (go1 || hyp(e.x - u.hx, e.y - u.hy) < 11 * TILE)) { bd = g; t = e; } } if (t) u.tg = t.id; }
+  if (t) { if (gap(u, t) <= R) { t.hp = Math.min(t.max, t.hp + d.heal * DT); u.t = turn(u.t, atanD(t.y - u.y, t.x - u.x), .3); if (G.tick % 3 === 0) W.ev.push({ t: 'weld', x: t.x, y: t.y, w: t.w || 0, x0: u.x, y0: u.y }); if (!go1) return; } else if (!go1) { go(u, t.x, t.y, d, false); return; } }
+  else u.t = turn(u.t, u.a, .1);
+  if (go1) { if (go(u, u.ord.x, u.ord.y, d, false)) u.ord = null; } else u.ord = null;
 }
 function go(u, gx, gy, d, air) {
   const D = hyp(gx - u.x, gy - u.y); if (D < 7) return true;
@@ -518,7 +525,7 @@ function stepBld(b) {
   if (b.k === 'oil') { if (b.o >= 0) mend(b); return; }
   if (b.k === 'house') { if (b.o >= 0) mend(b); return stepHouse(b); }
   const d = BLDS[b.k], p = G.players[b.o];
-  if (b.done < 1) { const q = DT / d.time * (p.low && b.k !== 'power' && b.k !== 'fob' ? POWER.build : 1); b.done = Math.min(1, b.done + q); b.hp = Math.min(b.max, b.hp + b.max * .85 * q); if (b.done >= 1) { W.ev.push({ t: 'built', o: b.o, k: b.k, x: b.x, y: b.y }); if (b.k === 'smelter') { const [x, y] = dock(b); addUnit(b.o, 'miner', (x + .5) * TILE, (y + .5) * TILE); } economy(); } return; }
+  if (b.done < 1) { const q = DT / timeOf(p, b.k) * (b.k !== 'power' && b.k !== 'fob' ? pace(p) : 1); b.done = Math.min(1, b.done + q); b.hp = Math.min(b.max, b.hp + b.max * .85 * q); if (b.done >= 1) { W.ev.push({ t: 'built', o: b.o, k: b.k, x: b.x, y: b.y }); if (b.k === 'smelter') { const [x, y] = dock(b); addUnit(b.o, 'miner', (x + .5) * TILE, (y + .5) * TILE); } economy(); } return; }
   mend(b);
   if (!d.dmg) return;
   elite(b); if (p.low && b.k === 'sam') { b.tg = 0; return; }
@@ -550,8 +557,14 @@ function stepProjs() {
     return false;
   });
 }
+// أرقام تقرير المعركة. الحقول الجديدة تُنشأ عند أول استعمال فتبقى المعارك المحفوظة صالحة
+const plus = (s, k, v = 1) => { s[k] = (s[k] || 0) + v; }, tally = (s, k, u) => { const m = s[k] = s[k] || {}; m[u] = (m[u] || 0) + 1; };
+function record() { // قوة كل جيش ودخله كل بضع ثوانٍ، لرسم المعركة بعد انتهائها
+  const H = G.hist = G.hist || { step: 5, rows: [] }; if (!G.over && G.tick % (H.step * 20)) return; const v = G.players.map(() => 0); for (const u of G.units) if (u.hp > 0 && !UNITS[u.k].cargo && UNITS[u.k].dmg) v[u.o] += UNITS[u.k].cost * u.hp / u.max;
+  H.rows.push([Math.round(G.time), v.map(Math.round), G.players.map(p => Math.round((p.rate + (p.gavg || 0)) * 10) / 10)]); if (H.rows.length > 240) { H.rows = H.rows.filter((_, i) => i % 2 === 0); H.step *= 2; }
+}
 function hurt(t, p, f) {
-  const x = p.dmg * f * DMG[p.w][armOf(t)] * (t.dig >= 1 ? p.w === 'blast' ? .75 : .5 : 1) * guard(t, p); t.hp -= x; t.hitAt = G.time; const pl = G.players[t.o], s = get(p.src), who = s && s.in && p.oi >= 0 ? s.in[p.oi] : s;
+  const x = p.dmg * f * DMG[p.w][armOf(t)] * (t.dig >= 1 ? p.w === 'blast' ? .75 : .5 : 1) * guard(t, p); if (t.k !== 'house') plus(G.players[p.o].stats, 'dmg', Math.max(0, Math.min(x, t.hp))); t.hp -= x; t.hitAt = G.time; const pl = G.players[t.o], s = get(p.src), who = s && s.in && p.oi >= 0 ? s.in[p.oi] : s;
   if (isB(t) && t.in && t.in.length) { const i = rnd() * t.in.length | 0, m = t.in[i]; m.hitAt = G.time; m.hp -= p.dmg * f * DMG[p.w].inf * .3; if (m.hp <= 0) { t.in.splice(i, 1); credit(who, costOf(pl, m.k), s); pl.stats.lost++; G.players[p.o].stats.kills++; if (!t.in.length && t.hp > 0) { t.o = -1; t.rep = false; return; } } }
   if (!pl.alert || G.time - pl.alert.t > 1) { const b = isB(t) && t.k !== 'house' || t.k === 'miner'; pl.alert = { x: t.x, y: t.y, t: G.time, b }; if (hum(t.o)) W.ev.push({ t: 'alert', o: t.o, x: t.x, y: t.y, b, k: t.k }); }
   if (!isB(t) && UNITS[t.k].dmg && !t.tg && !t.ord && s && s.hp > 0 && canHit(t, s) && dist(t, s) < 13 * TILE) t.tg = s.id;
@@ -579,7 +592,7 @@ function yell(t, p, x) {
   W.ev.push({ t: 'yell', o: t.o, x: t.x, y: t.y, id: t.id, why: t.in ? 'house' : t.hp < t.max * .35 ? 'low' : p.k === 'bomber' || p.w === 'aam' ? 'air' : p.w === 'blast' || p.w === 'siege' ? 'arty' : foes > pals * 1.8 ? 'many' : 'fire' });
 }
 function credit(e, val, at) { // خبرة القتال والنجوم
-  if (!e || !at || e.hp <= 0) return; e.kills = (e.kills || 0) + 1; e.xp = (e.xp || 0) + val; e.rank = e.rank || 0; const c = (UNITS[e.k] || BLDS[e.k]).cost;
+  if (!e || !at || e.hp <= 0) return; e.kills = (e.kills || 0) + 1; e.xp = (e.xp || 0) + val; e.rank = e.rank || 0; { const s = G.players[at.o].stats; if (e.kills > (s.top ? s.top.n : 0) || s.top && s.top.id === (e.id || 0) && e.id) s.top = { k: e.k, n: e.kills, r: e.rank, id: e.id || 0 }; } const c = (UNITS[e.k] || BLDS[e.k]).cost;
   while (e.rank < 3 && e.xp >= c * RANK.need[e.rank]) { const m = Math.round(e.max * RANK.hp[e.rank + 1] / RANK.hp[e.rank]); e.hp = Math.min(m, e.hp + m - e.max + m * .25); e.max = m; e.rank++; W.ev.push({ t: 'rank', o: at.o, x: at.x, y: at.y, k: e.k, r: e.rank }); }
 }
 function kill(e, by, quiet) {
@@ -587,7 +600,7 @@ function kill(e, by, quiet) {
   if (e.k === 'hauler' && !e.land) { if (by >= 0) G.players[e.o].stats.lost += e.in.length; e.in = []; } // في الجو لا ينجو الركاب
   if (e.in && e.in.length) { leaveHouse(e, .5); if (isB(e)) by = -1; } else if (e.k === 'house') by = -1;
   e.dead = 1; e.hp = 0; W.byId.delete(e.id);
-  if (by >= 0) { G.players[by].stats.kills++; G.players[e.o].stats.lost++; }
+  if (by >= 0) { const a = G.players[by].stats, z = G.players[e.o].stats; if (isB(e)) { plus(a, 'razed'); plus(z, 'fell'); } else { a.kills++; z.lost++; } }
   W.ev.push({ t: 'die', x: e.x, y: e.y, a: e.a, air: !isB(e) && flies(e), k: e.k, b: isB(e), w: e.w, h: e.h, o: e.o, quiet });
   if (isB(e)) { G.blds = G.blds.filter(b => b !== e); reblock(); if (isBase(e) && !baseOf(e.o)) eliminate(e.o); else if (e.k === 'hq') W.ev.push({ t: 'hqlost', o: e.o }); economy(); }
 }
@@ -634,9 +647,9 @@ function production() {
     if (!p.alive) continue; p.money += p.rate * DT;
     if (p.dropT && !p.low && !(p.drop >= 1)) { p.drop = Math.min(1, (p.drop || 0) + DT / p.dropT); if (p.drop >= 1) W.ev.push({ t: 'dropready', o: p.i }); }
     for (const c in p.q) {
-      const it = p.q[c][0]; if (!it) continue; const d = UNITS[it.k], fs = G.blds.filter(b => b.o === p.i && b.k === d.need && b.done >= 1); if (!fs.length) { p.money += it.c; p.q[c].shift(); continue; }
-      it.t += DT / d.time * (p.low ? POWER.make : 1) * (1 + (fs.length - 1) * .5); if (it.t < 1) continue; it.t = 1; if (p.pop >= p.cap) continue;
-      const f = fs.find(b => b.pri) || fs[fs.length - 1], [x, y] = nearestFree(Math.floor(f.x / TILE), f.ty + f.h); p.q[c].shift(); p.pop++; p.stats.made++;
+      const it = p.q[c][0]; if (!it) continue; const d = UNITS[it.k], fs = makersOf(p.i, d.need); if (!fs.length) { p.money += it.c; p.q[c].shift(); continue; }
+      it.t += DT / timeOf(p, it.k) * pace(p) * (1 + (fs.length - 1) * .5); if (it.t < 1) continue; it.t = 1; if (p.pop >= p.cap) continue;
+      const f = makerOf(p.i, d.need), [x, y] = nearestFree(Math.floor(f.x / TILE), f.ty + f.h); p.q[c].shift(); p.pop++; p.stats.made++; tally(p.stats, 'by', it.k);
       const u = d.cat === 'air' ? Object.assign(addUnit(p.i, it.k, f.x, f.y), d.plane ? { land: 1, pad: f.id, ammo: d.ammo } : {}) : addUnit(p.i, it.k, (x + .5) * TILE, (y + .5) * TILE);
       if (d.plane) { /* تنتظر الأوامر في القاعدة */ } else if (f.rally) lineUp(u, f); else setGoal(u, 'move', (x + .5) * TILE + (u.id % 5 - 2) * 24, (y + 1.6 + u.id % 2) * TILE);
       W.ev.push({ t: 'made', o: p.i, k: it.k });

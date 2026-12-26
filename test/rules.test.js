@@ -1,0 +1,22 @@
+// الزمن حسب الثمن، والبطء بقدر عجز الطاقة، والمبنى المنتج، وطاعة عربة الصيانة، والانسحاب، وسجل التقرير.
+const assert = require('assert'); require('../js/data.js'); require('../js/maps.js'); const S = require('../js/sim.js');
+const start = fac => { S.newGame({ map: 'pine', size: 'm', foes: 1, fac, level: 'easy', ally: true, funds: 99999 }); S.G.players.forEach(p => p.ai = false); return S.G.blds.find(b => b.o === 0 && b.k === 'hq'); };
+const run = (n, f) => { for (let i = 0; i < n; i++) { S.step(); if (f) for (const e of S.W.ev) f(e); S.W.ev.length = 0; } }, mk = (h, k, dx, dy) => Object.assign(S.addBld(0, k, h.tx + dx, h.ty + dy), { done: 1, hp: BLDS[k].hp });
+for (const fac of ['us', 'su']) { // كل وحدة ومبنى: الثمن على الزمن ثابت
+  const h = start(fac), { G } = S; mk(h, 'power', -4, 0); mk(h, 'power', -4, 3); mk(h, 'power', -7, 0); for (const [k, x, y] of [['barracks', 5, 0], ['factory', 5, 3], ['radar', 0, 5], ['lab', 3, 6]]) mk(h, k, x, y); run(20); const out = [];
+  for (const k of ['rifle', 'eng', 'tank', fac === 'us' ? 'sniper' : 'siege']) { const p = G.players[0], m0 = p.money, t0 = G.time; assert.strictEqual(S.exec(0, { a: 'que', k }), ''); const c = m0 - p.money; let t = 0; while (!t && G.time - t0 < 90) run(1, e => { if (e.t === 'made' && e.o === 0) t = G.time - t0; }); out.push([k, c, t.toFixed(1)]); assert(Math.abs(c / t - WORK) < WORK * .06 || t < 3.2, k + ' ' + c / t); }
+  const b = S.addBld(0, 'smelter', h.tx - 4, h.ty + 6), t0 = G.time; while (b.done < 1) run(1); assert(Math.abs(800 / (G.time - t0) - WORK) < 1); console.log(fac, 'ثمن وزمن:', out.map(q => q.join(' ')).join('، '), '| مصهر 800', (G.time - t0).toFixed(1));
+}
+{ // عجز أكبر، بطء أكبر
+  const h = start('us'), { G } = S, T = []; for (const n of [0, 1, 4]) { while (G.blds.filter(b => b.k === 'lab').length < n) mk(h, 'lab', 5 + G.blds.filter(b => b.k === 'lab').length * 3, 5); run(20); const b = S.addBld(0, 'depot', h.tx + 5, h.ty - 3 - n), t0 = G.time; mk; G.players[0].bonus = n === 1 ? -10 : 0; run(10); while (b.done < 1) run(1); T.push(+(G.time - t0).toFixed(1)); } console.log('مستودع 500 بلا عجز وبعجز بسيط وشديد:', T.join('ث، ')); assert(T[1] > T[0] * 1.5 && T[2] > T[1] * 1.5);
+}
+{ // المبنى المنتج وعلم كل مبنى
+  const h = start('us'), { G } = S; mk(h, 'power', -4, 0); const a = mk(h, 'barracks', 6, -3), b = mk(h, 'barracks', -5, 5); S.exec(0, { a: 'prime', id: a.id }); S.exec(0, { a: 'rally', id: b.id, x: b.x - 60, y: b.y + 90 }); assert(a.pri && !b.pri); const near = q => { const n = G.units.length; S.exec(0, { a: 'que', k: 'rifle' }); let i = 0; while (G.units.length === n && i++ < 400) run(1); const u = G.units[G.units.length - 1]; return Math.hypot(u.x - q.x, u.y - q.y) < 110; }; assert(near(a)); S.exec(0, { a: 'prime', id: b.id }); assert(near(b)); console.log('المبنى المنتج: الوحدة تخرج مما اخترته، والعلم لا يغيّر الاختيار');
+}
+{ // الصيانة تطيع أولًا وتُصلح في طريقها، ثم تبحث حولها
+  const h = start('us'), { G } = S, dir = h.y > S.W.size / 2 ? -1 : 1, r = S.addUnit(0, 'repair', h.x, h.y + dir * 110), t = S.addUnit(0, 'tank', h.x + 70, h.y + dir * 110); t.hp = 60; run(20); S.exec(0, { a: 'ord', ids: [r.id], k: 'amove', x: h.x + 20, y: h.y + dir * 420 }); const y0 = r.y; run(120); assert(Math.abs(r.y - y0) > 200, 'لم تطع'); assert(t.hp > 60); S.exec(0, { a: 'ord', ids: [r.id], k: 'amove', x: t.x + 60, y: t.y + dir * 40 }); run(700); assert(t.hp === t.max); console.log('عربة الصيانة: ذهبت حيث أُرسلت، ثم أصلحت الدبابة كاملة');
+}
+{ // من انسحب تحت النار لا يعود إليها وحده
+  const h = start('us'), { G } = S, q = { x: S.W.size / 2, y: S.W.size / 2 }, dx = Math.sign(h.x - q.x), dy = Math.sign(h.y - q.y), t = S.addUnit(0, 'tank', h.x - dx * 200, h.y - dy * 200), e = S.addUnit(1, 'siege', t.x - dx * 110, t.y - dy * 110); e.hold = 1; run(60); assert(t.hitAt); S.exec(0, { a: 'ord', ids: [t.id], k: 'move', x: h.x - dx * 60, y: h.y - dy * 110 }); let i = 0; while (t.ord && i++ < 300) run(1); const d0 = Math.hypot(t.x - e.x, t.y - e.y), x0 = t.x, y0 = t.y; run(80); assert(t.hp > 0 && Math.hypot(t.x - x0, t.y - y0) < 60); console.log('الانسحاب: ثبت بعد انسحابه ولم يعد للنار');
+  run(100); const H = G.hist.rows; assert(H.length >= 2 && H[0].length === 3 && G.players[1].stats.dmg > 0); const s = JSON.parse(JSON.stringify(S.saveGame())); delete s.g.hist; for (const p of s.g.players) p.stats = { made: 0, lost: 0, kills: 0, mined: 0 }; S.loadGame(s); run(200); assert(S.G.hist.rows.length); console.log('سجل التقرير يعمل، ومع معركة محفوظة قديمة أيضًا');
+}
