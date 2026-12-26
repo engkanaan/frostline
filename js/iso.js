@@ -21,11 +21,12 @@ function bakeIso(m, w, h, ground = true) {
   const cv = mkc(Wd, Ht), g = cv.getContext('2d'), im = g.createImageData(Wd, Ht), D = im.data; let top = Ht;
   for (let i = 0; i < N; i++) {
     const X = (i % Wd + .5) / s - cx, Y = ((i / Wd | 0) + .5) / s - cy, j = i * 4;
-    if (id[i] < 0) { if (!ground) continue; const [x, y] = UV(X, Y), l = lit(x, y, 0); if (l < 1) { D[j] = 12; D[j + 1] = 18; D[j + 2] = 20; D[j + 3] = 92 * (1 - l); } continue; }
+    if (id[i] < 0) { if (!ground) continue; const [x, y] = UV(X, Y), l = lit(x, y, 0); /* ground = 2: الظل وحده تحت رسمة محسّنة */ if (l < 1) { D[j] = 12; D[j + 1] = 18; D[j + 2] = 20; D[j + 3] = 92 * (1 - l); } continue; }
+    top = Math.min(top, i / Wd | 0); if (ground === 2) { D[j] = 12; D[j + 1] = 18; D[j + 2] = 20; D[j + 3] = 92; continue; }
     const t = m.t[id[i]], V = Y * .5 + z[i] * IK, zz = z[i] * .5 - Y * IK, x = (V + X) * IA, y = (V - X) * IA, l = lit(x, y, zz), n = t.n, dif = Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[2]) * l, amb = .5 + n[2] * .15 + n[1] * .08 + n[0] * .02, ao = .78 + .22 * Math.min(1, zz / 10), k = Math.max(t.em, (amb + dif * .56) * ao); top = Math.min(top, i / Wd | 0);
     D[j] = Math.min(255, t.col[0] * k * (1 + dif * .05)); D[j + 1] = Math.min(255, t.col[1] * k); D[j + 2] = Math.min(255, t.col[2] * (k + (1 - dif) * .06)); D[j + 3] = 255;
   }
-  if (B3.ink) { const F = B3.ink, C = i => m.t[id[i]].col, dc = (a, b) => { const p = C(a), r = C(b); return Math.abs(p[0] - r[0]) + Math.abs(p[1] - r[1]) + Math.abs(p[2] - r[2]); };
+  if (B3.ink && ground !== 2) { const F = B3.ink, C = i => m.t[id[i]].col, dc = (a, b) => { const p = C(a), r = C(b); return Math.abs(p[0] - r[0]) + Math.abs(p[1] - r[1]) + Math.abs(p[2] - r[2]); };
     for (let y = 1; y < Ht - 1; y++) for (let x = 1; x < Wd - 1; x++) { const i = y * Wd + x; if (id[i] < 0) continue; let e = 0; for (const j of [i - 1, i + 1, i - Wd, i + Wd]) { if (id[j] < 0) continue; const d = z[j] - z[i]; if (d > F) e = Math.max(e, .6); else if (j === i + 1 || j === i + Wd) { const a = m.t[id[i]].n, b = m.t[id[j]].n; if (a[0] * b[0] + a[1] * b[1] + a[2] * b[2] < .35) e = Math.max(e, .3); else if (dc(i, j) > 90) e = Math.max(e, .26); } }
       const t = i * 4, em = m.t[id[i]].em, n = em ? 1 : 1 + (((x * 73856093 ^ y * 19349663) >>> 3) % 17 - 8) * .0055, L2 = D[t] * .3 + D[t + 1] * .59 + D[t + 2] * .11, k = (1 - e) * n; for (let c = 0; c < 3; c++) { const v = (L2 + (D[t + c] - L2) * 1.18 - 118) * 1.1 + 122; D[t + c] = Math.max(0, Math.min(255, v * k)); } } }
   g.putImageData(im, 0, 0); cv.W = w; cv.H = h; cv.top = cy - top / s; return cv;

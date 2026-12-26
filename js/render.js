@@ -12,7 +12,7 @@ const lite = (c, t) => mix(c, '#ffffff', t), dark = (c, t) => mix(c, '#0c1418', 
 let CACHE = new Map(), ISO = false; const SS = 3; // ISO: المنظور الأيزومتري، انظر iso.js
 function sprite(key, w, h, draw) { let s = CACHE.get(key); if (!s) { s = mkc(w * SS, h * SS); const c = s.getContext('2d'); c.scale(SS, SS); c.translate(w / 2, h / 2); c.lineJoin = 'round'; draw(c); s.W = w; s.H = h; CACHE.set(key, s); } return s; }
 // رسوم محسّنة من art/art.js: تحل محل الرسمة الأصلية إن وُجدت، ويُستبدل فيها لون الفريق
-const artOf = k => { if (ISO && !/_(body|turret)$/.test(k)) return null; const a = ART[k]; return a && a.img && a.img.naturalWidth ? a : null; };
+const artOf = k => { if (ISO && !/_(body|turret)$/.test(k)) k = 'i_' + k; const a = ART[k]; return a && a.img && a.img.naturalWidth ? a : null; };
 const hsl = (r, g, b) => { r /= 255; g /= 255; b /= 255; const M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m, l = (M + m) / 2; if (!d) return [0, 0, l]; return [((M === r ? (g - b) / d : M === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 + 360) % 360, d / (1 - Math.abs(2 * l - 1)), l]; };
 function tint(a, f, col) { // نسخة الرسمة بلون لاعب آخر
   const base = FACTIONS[f].colors[0]; if (col === base) return a.img; a.by = a.by || {}; if (a.by[col]) return a.by[col];
@@ -24,7 +24,7 @@ function stamp(s, a, f, col) { const g = s.getContext('2d'), q = s.width / s.W; 
 // نسخ مصغّرة من الرسوم المفصّلة: يُختار أقربها للحجم المعروض فتبقى الخطوط ناعمة
 const fit = (c, s) => { const t = c.getTransform(), z = Math.hypot(t.a, t.b) * 1.15; let b = s; for (const m of s.mip) if (m.width / s.W >= z) b = m; return b; };
 function artSprite(key, w, h, k, f, col, draw) { const a = artOf(k); if (!a) return sprite(key, w, h, draw); let s = CACHE.get(key); if (!s) { s = mkc(w * 5, h * 5); s.W = w; s.H = h; stamp(s, a, f, col); CACHE.set(key, s); } return s; }
-for (const k in ART) { const a = ART[k], i = new Image(); i.onload = () => { a.img = i; const K = k.split('_'); for (const q of [...CACHE.keys()]) if (/^(B3|b|t)/.test(q) && q.includes(K[1] + K[0]) || k === "n_oil" && q.startsWith("B3oil") || q.startsWith("LD" + K[1]) || K[1].startsWith("house") && q.startsWith("H3")) CACHE.delete(q); FRAMES.clear(); if (typeof skinDone !== 'undefined') for (const q in skinDone) delete skinDone[q]; if (typeof artReady === 'function') artReady(); }; i.src = a.u; }
+for (const k in ART) { const a = ART[k], i = new Image(); i.onload = () => { a.img = i; const K = k.replace(/^i_/, '').split('_'); for (const q of [...CACHE.keys()]) if (/^(B3|b|t)/.test(q) && q.includes(K[1] + K[0]) || k === "n_oil" && q.startsWith("B3oil") || q.startsWith("LD" + K[1]) || K[1].startsWith("house") && q.startsWith("H3")) CACHE.delete(q); FRAMES.clear(); if (typeof skinDone !== 'undefined') for (const q in skinDone) delete skinDone[q]; if (typeof artReady === 'function') artReady(); }; i.src = a.u; }
 const put = (c, s, x, y, a) => { c.save(); c.translate(x, y); if (a) c.rotate(a); c.drawImage(s.mip ? fit(c, s) : s, -s.W / 2, -s.H / 2, s.W, s.H); c.restore(); };
 const rr = (c, x, y, w, h, r, f) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = f; c.fill(); };
 const poly = (c, p, f) => { c.beginPath(); p.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath(); c.fillStyle = f; c.fill(); };

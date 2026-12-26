@@ -65,7 +65,7 @@ const D3 = {
     const y = f === 'us' ? 20 : 21; m.win(-26, y, 6, 18, 2, 5, 5); m.win(8, y, 6, 18, 2, 5, 5); m.box(-4.5, y, 3, 9, .9, 9, '#3a2c22'); flag(m, 28, 28, 3, 26, col); },
   power(m, f, col) { slab(m, 64, 64); const w = WAL[f];
     if (f === 'us') { // توربينان غازيان ومحولات
-      m.box(-28, -26, 3, 24, 18, 18, w); m.box(-29, -27, 21, 26, 20, 2, col); m.win(-28, -8, 9, 24, 3, 5, 6, '#bfe8ff'); for (const y of [2, 19]) { m.box(-22, y - 4, 3, 38, 8, 4, '#6c7574'); m.pipe(-26, y, 13, 14, 7.6, '#dfe4e0', '#41494a'); m.pipe(-12, y, 13, 17, 5.6, '#b9c2be'); m.pipe(5, y, 13, 11, 7, col, '#5b6464'); m.cyl(21, y, 3, 4.4, 24, '#c9cfca', '#2c3233'); m.lathe(21, y, [[22, 4.8], [25, 4.8]], '#d0573c', 20, false); }
+      m.box(-28, -26, 3, 24, 18, 18, w); m.box(-29, -27, 21, 26, 20, 2, col); m.win(-28, -8, 9, 24, 3, 5, 6, '#bfe8ff'); for (const y of [2, 19]) { m.box(-22, y - 4, 3, 38, 8, 4, '#6c7574'); m.pipe(-26, y, 13, 14, 7.6, ISO ? '#bcc5c1' : '#dfe4e0', '#41494a'); m.pipe(-12, y, 13, 17, 5.6, '#b9c2be'); m.pipe(5, y, 13, 11, 7, col, '#5b6464'); m.cyl(21, y, 3, 4.4, 24, '#c9cfca', '#2c3233'); m.lathe(21, y, [[22, 4.8], [25, 4.8]], '#d0573c', 20, false); }
       for (const x of [2, 13, 24]) { m.box(x - 3.5, -24, 3, 8, 11, 9, '#7c8886'); for (const q of [-1.6, 2]) m.lathe(x + q, -18.5, [[12, 1.4], [14, 2], [16, 1.2], [18, 1.8], [20, .6]], '#e9d9b0', 10); } m.box(1, -19, 20, 25, .7, .7, '#40484a'); }
     else { // برج تبريد ومدخنة وفحم
       m.lathe(-13, -11, [[3, 17], [8, 15.2], [16, 12.4], [25, 10.8], [32, 10.8], [38, 12]], '#d6d0c0', 32, '#e9eeec'); m.lathe(-13, -11, [[33, 11.5], [36, 12.2]], col, 32, false); m.box(4, -26, 3, 24, 30, 17, '#a2694b'); m.gable(3, -27, 20, 26, 32, 8, dark(col, .12), '#a2694b'); m.winR(28, -26, 9, 30, 3, 5, 6); m.win(4, 4, 9, 24, 3, 4, 6); m.lathe(22, 17, [[3, 4.4], [44, 2.9]], '#a2694b', 20, '#2a2422'); m.lathe(22, 17, [[34, 3.6], [38, 3.4]], '#efe6d2', 20, false); m.lathe(-14, 18, [[3, 13], [7, 8], [11, 2.5], [12, .2]], '#33302e', 16); m.box(-8, 13, 9, 16, 4, 2, '#6c7574'); }
@@ -132,12 +132,13 @@ function houseArt(a, w, h, v, snow, on, st, A, B) {
 // بيت بسقف جملوني؛ v النوع، on إن كان فيه جنود
 function house3(w, h, v, snow, on, st = 0) {
   const key = `H3${w}${h}${v}${snow ? 1 : 0}${on ? 1 : 0}${st}`; let s = CACHE.get(key); if (s) return s; const m = new Mesh(), wall = ['#dccfb4', '#bd9377', '#ccd2cb', '#d2be92'][v], roof = ['#a8503c', '#5f6f7a', '#7d5a45', '#8f4a4f'][v], A = w * TILE - 12, B = h * TILE - 16, H = w > 2 ? 22 : 16, wc = on ? '#ffd98a' : '#4a6470', e = on ? 1 : .55;
-  { const a = artOf(`n_house${st}_${w}`) || artOf(`n_house${st}_${w > 2 ? 2 : 3}`); if (a) { s = houseArt(a, w, h, v, snow, on, st, A, B); CACHE.set(key, s); return s; } }
-  if (HST[st]) { HST[st](m, A, B, H, v, wc, e); s = bake(m, w * TILE + 60, h * TILE + 120); CACHE.set(key, s); return s; }
+  const a = artOf(`n_house${st}_${w}`) || (ISO ? null : artOf(`n_house${st}_${w > 2 ? 2 : 3}`)), done = (W, H) => { const s = bake(m, W, H, ISO && a ? 2 : true); if (ISO && a) stamp(s, a, 'us', FACTIONS.us.colors[0]); CACHE.set(key, s); return s; };
+  { if (a && !ISO) { s = houseArt(a, w, h, v, snow, on, st, A, B); CACHE.set(key, s); return s; } }
+  if (HST[st]) { HST[st](m, A, B, H, v, wc, e); return done(w * TILE + 60, h * TILE + 120); }
   m.box(-A / 2 - 1, -B / 2 - 1, 0, A + 2, B + 2, 2, '#8d8a80'); m.box(-A / 2, -B / 2, 2, A, B, H, wall); const g = w > 2 ? 21 : 15; m.gable(-A / 2 - 3, -B / 2 - 3, H + 2, A + 6, B + 6, g, snow ? '#eef4f6' : roof, wall); if (snow) m.box(-A / 2 - 3, B / 2 + 1, H + .5, A + 6, 2.2, 1.6, roof);
   else for (let i = 1; i < 6; i++) { const t = i / 6; for (const q of [1]) m.box(-A / 2 - 3, q * (B / 2 + 3) * (1 - t) - .4, H + 2 + g * t, A + 6, .8, .7, dark(roof, .22)); }
   m.win(-A / 2, B / 2, 8, A, w, 7, 8, wc, e); m.winR(A / 2, -B / 2, 8, B, h, 6, 8, wc, e); m.box(-4.5, B / 2, 2, 9, 1.4, 13, '#5b3f2a'); m.box(-6, B / 2, 0, 12, 5, 2, '#9c998e'); m.box(A / 2 - 15, -B / 4 - 4, H + 6, 8, 8, g + 3, '#93604d'); m.box(A / 2 - 16, -B / 4 - 5, H + g + 9, 10, 10, 2, '#6f4a3c');
-  s = bake(m, w * TILE + 60, h * TILE + 96); CACHE.set(key, s); return s;
+  return done(w * TILE + 60, h * TILE + 96);
 }
 // التجهيز المسبق على دفعات صغيرة كي لا تتوقف الشاشة
 const BQ = []; let bqOn = false;

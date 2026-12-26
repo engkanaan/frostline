@@ -1,0 +1,282 @@
+[
+ {
+  "key": "i_us_hq",
+  "name": "مقر القيادة",
+  "scale": 3.3767,
+  "ox": 256,
+  "oy": 300.62,
+  "file": "i_us_hq.png"
+ },
+ {
+  "key": "i_us_barracks",
+  "name": "ثكنة",
+  "scale": 5.1032,
+  "ox": 256,
+  "oy": 286.98,
+  "file": "i_us_barracks.png"
+ },
+ {
+  "key": "i_us_power",
+  "name": "محطة توربينات",
+  "scale": 5.1032,
+  "ox": 256,
+  "oy": 301.56,
+  "file": "i_us_power.png"
+ },
+ {
+  "key": "i_us_depot",
+  "name": "مستودع إمداد",
+  "scale": 5.1032,
+  "ox": 256,
+  "oy": 299.38,
+  "file": "i_us_depot.png"
+ },
+ {
+  "key": "i_us_smelter",
+  "name": "مصهر معادن",
+  "scale": 4.0616,
+  "ox": 256,
+  "oy": 333.17,
+  "file": "i_us_smelter.png"
+ },
+ {
+  "key": "i_us_factory",
+  "name": "مصنع مركبات",
+  "scale": 4.0616,
+  "ox": 256,
+  "oy": 302.42,
+  "file": "i_us_factory.png"
+ },
+ {
+  "key": "i_us_radar",
+  "name": "محطة رادار",
+  "scale": 5.1032,
+  "ox": 256,
+  "oy": 287.35,
+  "file": "i_us_radar.png"
+ },
+ {
+  "key": "i_us_lab",
+  "name": "مركز أبحاث",
+  "scale": 5.1032,
+  "ox": 256,
+  "oy": 301.93,
+  "file": "i_us_lab.png"
+ },
+ {
+  "key": "i_us_helipad",
+  "name": "مهبط مروحيات",
+  "scale": 5.1032,
+  "ox": 256,
+  "oy": 277.51,
+  "file": "i_us_helipad.png"
+ },
+ {
+  "key": "i_us_airfield",
+  "name": "قاعدة جوية",
+  "scale": 4.0616,
+  "ox": 256,
+  "oy": 279.79,
+  "file": "i_us_airfield.png"
+ },
+ {
+  "key": "i_us_tower",
+  "name": "برج دفاع",
+  "scale": 14.2523,
+  "ox": 254.98,
+  "oy": 308.94,
+  "file": "i_us_tower.png"
+ },
+ {
+  "key": "i_us_sam",
+  "name": "بطارية دفاع جوي",
+  "scale": 12.9672,
+  "ox": 282.86,
+  "oy": 291.2,
+  "file": "i_us_sam.png"
+ },
+ {
+  "key": "i_us_expand",
+  "name": "ورشة توسّع",
+  "scale": 4.0616,
+  "ox": 256,
+  "oy": 304.45,
+  "file": "i_us_expand.png"
+ },
+ {
+  "key": "i_us_fob",
+  "name": "قاعدة متقدمة",
+  "scale": 3.3767,
+  "ox": 256,
+  "oy": 277.23,
+  "file": "i_us_fob.png"
+ },
+ {
+  "key": "i_su_hq",
+  "name": "مقر القيادة",
+  "scale": 3.3767,
+  "ox": 256,
+  "oy": 299.9,
+  "file": "i_su_hq.png"
+ },
+ {
+  "key": "i_su_barracks",
+  "name": "ثكنة",
+  "scale": 5.1032,
+  "ox": 256,
+  "oy": 281.88,
+  "file": "i_su_barracks.png"
+ },
+ {
+  "key": "i_su_power",
+  "name": "محطة حرارية",
+  "scale": 5.1032,
+  "ox": 256,
+  "oy": 320.88,
+  "file": "i_su_power.png"
+ },
+ {
+  "key": "i_su_depot",
+  "name": "مستودع إمداد",
+  "scale": 5.1032,
+  "ox": 256,
+  "oy": 299.38,
+  "file": "i_su_depot.png"
+ },
+ {
+  "key": "i_su_smelter",
+  "name": "مصهر معادن",
+  "scale": 4.0616,
+  "ox": 256,
+  "oy": 333.17,
+  "file": "i_su_smelter.png"
+ },
+ {
+  "key": "i_su_factory",
+  "name": "مصنع مركبات",
+  "scale": 4.0616,
+  "ox": 256,
+  "oy": 302.42,
+  "file": "i_su_factory.png"
+ },
+ {
+  "key": "i_su_radar",
+  "name": "محطة رادار",
+  "scale": 5.1032,
+  "ox": 256,
+  "oy": 287.35,
+  "file": "i_su_radar.png"
+ },
+ {
+  "key": "i_su_lab",
+  "name": "مركز أبحاث",
+  "scale": 5.1032,
+  "ox": 256,
+  "oy": 301.93,
+  "file": "i_su_lab.png"
+ },
+ {
+  "key": "i_su_helipad",
+  "name": "مهبط مروحيات",
+  "scale": 5.1032,
+  "ox": 256,
+  "oy": 277.51,
+  "file": "i_su_helipad.png"
+ },
+ {
+  "key": "i_su_airfield",
+  "name": "قاعدة جوية",
+  "scale": 4.0616,
+  "ox": 256,
+  "oy": 279.79,
+  "file": "i_su_airfield.png"
+ },
+ {
+  "key": "i_su_tower",
+  "name": "برج دفاع",
+  "scale": 14.2523,
+  "ox": 254.98,
+  "oy": 308.94,
+  "file": "i_su_tower.png"
+ },
+ {
+  "key": "i_su_sam",
+  "name": "بطارية دفاع جوي",
+  "scale": 12.9672,
+  "ox": 282.86,
+  "oy": 291.2,
+  "file": "i_su_sam.png"
+ },
+ {
+  "key": "i_su_expand",
+  "name": "ورشة توسّع",
+  "scale": 4.0616,
+  "ox": 256,
+  "oy": 303.87,
+  "file": "i_su_expand.png"
+ },
+ {
+  "key": "i_su_fob",
+  "name": "قاعدة متقدمة",
+  "scale": 3.3767,
+  "ox": 256,
+  "oy": 261.79,
+  "file": "i_su_fob.png"
+ },
+ {
+  "key": "i_n_oil",
+  "name": "محطة نفط",
+  "scale": 5.1032,
+  "ox": 256,
+  "oy": 279.33,
+  "file": "i_n_oil.png"
+ },
+ {
+  "key": "i_n_house0_2",
+  "name": "بيت صغير",
+  "scale": 5.65,
+  "ox": 256,
+  "oy": 314.11,
+  "file": "i_n_house0_2.png"
+ },
+ {
+  "key": "i_n_house0_3",
+  "name": "بيت كبير",
+  "scale": 4.4067,
+  "ox": 256,
+  "oy": 323.99,
+  "file": "i_n_house0_3.png"
+ },
+ {
+  "key": "i_n_house1_3",
+  "name": "عمارة",
+  "scale": 4.6529,
+  "ox": 256,
+  "oy": 360.36,
+  "file": "i_n_house1_3.png"
+ },
+ {
+  "key": "i_n_house2_2",
+  "name": "متجر",
+  "scale": 5.7527,
+  "ox": 268.33,
+  "oy": 310.24,
+  "file": "i_n_house2_2.png"
+ },
+ {
+  "key": "i_n_house3_3",
+  "name": "حظيرة",
+  "scale": 4.6529,
+  "ox": 262.65,
+  "oy": 300.2,
+  "file": "i_n_house3_3.png"
+ },
+ {
+  "key": "i_n_house4_2",
+  "name": "طاحونة",
+  "scale": 7.91,
+  "ox": 256,
+  "oy": 398.38,
+  "file": "i_n_house4_2.png"
+ }
+]
