@@ -28,10 +28,10 @@ function bakeIso(m, w, h, ground = true) {
   }
   if (B3.ink && ground !== 2) { const F = B3.ink, C = i => m.t[id[i]].col, dc = (a, b) => { const p = C(a), r = C(b); return Math.abs(p[0] - r[0]) + Math.abs(p[1] - r[1]) + Math.abs(p[2] - r[2]); };
     for (let y = 1; y < Ht - 1; y++) for (let x = 1; x < Wd - 1; x++) { const i = y * Wd + x; if (id[i] < 0) continue; let e = 0; for (const j of [i - 1, i + 1, i - Wd, i + Wd]) { if (id[j] < 0) continue; const d = z[j] - z[i]; if (d > F) e = Math.max(e, .6); else if (j === i + 1 || j === i + Wd) { const a = m.t[id[i]].n, b = m.t[id[j]].n; if (a[0] * b[0] + a[1] * b[1] + a[2] * b[2] < .35) e = Math.max(e, .3); else if (dc(i, j) > 90) e = Math.max(e, .26); } }
-      const t = i * 4, em = m.t[id[i]].em, n = em ? 1 : 1 + (((x * 73856093 ^ y * 19349663) >>> 3) % 17 - 8) * .0055, L2 = D[t] * .3 + D[t + 1] * .59 + D[t + 2] * .11, k = (1 - e) * n; for (let c = 0; c < 3; c++) { const v = (L2 + (D[t + c] - L2) * 1.18 - 118) * 1.1 + 122; D[t + c] = Math.max(0, Math.min(255, v * k)); } } }
+      const t = i * 4, em = m.t[id[i]].em, n = em ? 1 : 1 + (((x * 73856093 ^ y * 19349663) >>> 3) % 17 - 8) * .0055, L2 = D[t] * .3 + D[t + 1] * .59 + D[t + 2] * .11, k = (1 - e) * n; for (let c = 0; c < 3; c++) { const v = (L2 + (D[t + c] - L2) * 1.02 - 118) * 1.08 + 120; D[t + c] = Math.max(0, Math.min(255, v * k)); } } }
   g.putImageData(im, 0, 0); cv.W = w; cv.H = h; cv.top = cy - top / s; return cv;
 }
-{ const b = bld3, h = house3; bld3 = (...a) => ISO ? inked(() => b(...a), 3) : b(...a); house3 = (...a) => ISO ? inked(() => h(...a), 3) : h(...a); }
+{ const b = bld3, h = house3; bld3 = (...a) => ISO ? inked(() => b(...a), 3) : b(...a); house3 = (...a) => ISO ? inked(() => h(...a), 3) : h(...a); const p = pump3; pump3 = (col, i) => { if (!ISO) return p(col, i); const k = 'PI' + col + i; let s = CACHE.get(k); if (!s) { s = rimmed(inked(() => p(col, i), 3)); CACHE.set(k, s); } return s; }; }
 
 // ---------- المركبات: طبقات الرسمة العلوية نفسها، ممالة على أرض أيزومترية ----------
 const IDIR = 64, bright = o => { if (o.br) return o.br; const t = mkc(o.width, o.height), g = t.getContext('2d'); g.drawImage(o, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,244,214,.2)'; g.fillRect(0, 0, t.width, t.height); return o.br = t; };
