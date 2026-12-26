@@ -131,8 +131,9 @@ function houseArt(a, w, h, v, snow, on, st, A, B) {
 }
 // بيت بسقف جملوني؛ v النوع، on إن كان فيه جنود
 function house3(w, h, v, snow, on, st = 0) {
-  const key = `H3${w}${h}${v}${snow ? 1 : 0}${on ? 1 : 0}${st}`; let s = CACHE.get(key); if (s) return s; const m = new Mesh(), wall = ['#dccfb4', '#bd9377', '#ccd2cb', '#d2be92'][v], roof = ['#a8503c', '#5f6f7a', '#7d5a45', '#8f4a4f'][v], A = w * TILE - 12, B = h * TILE - 16, H = w > 2 ? 22 : 16, wc = on ? '#ffd98a' : '#4a6470', e = on ? 1 : .55;
-  const a = artOf(`n_house${st}_${w}`) || (ISO ? null : artOf(`n_house${st}_${w > 2 ? 2 : 3}`)), done = (W, H) => { const s = bake(m, W, H, ISO && a ? 2 : true); if (ISO && a) stamp(s, a, 'us', FACTIONS.us.colors[0]); CACHE.set(key, s); return s; };
+  const lot = ISO && w > 2 && h > 2 && artOf(`n_house${st}_${w}`) ? h : 0; if (lot) h = 2; // الرسمة 3×2 داخل قطعة أرض 3×3
+  const key = `H3${w}${h}${v}${snow ? 1 : 0}${on ? 1 : 0}${st}${lot}`; let s = CACHE.get(key); if (s) return s; const sw = ISO && w < h && !!artOf(`n_house${st}_${h}`); if (sw) [w, h] = [h, w]; /* مبنى بالاتجاه الآخر: نفس الرسمة معكوسة */ const m = new Mesh(), wall = ['#dccfb4', '#bd9377', '#ccd2cb', '#d2be92'][v], roof = ['#a8503c', '#5f6f7a', '#7d5a45', '#8f4a4f'][v], A = w * TILE - 12, B = h * TILE - 16, H = w > 2 ? 22 : 16, wc = on ? '#ffd98a' : '#4a6470', e = on ? 1 : .55;
+  const a = artOf(`n_house${st}_${w}`) || (ISO ? null : artOf(`n_house${st}_${w > 2 ? 2 : 3}`)), done = (W, H) => { if (sw) { const f = p => [p[1], p[0], p[2]]; for (const t of m.t) { t.a = f(t.a); t.b = f(t.b); t.c = f(t.c); t.n = f(t.n); } } let s = bake(m, W, H, ISO && a ? 2 : true); if (ISO && a) s = houseIso(s, a, m, W, H, v, snow, on, st, lot, sw); CACHE.set(key, s); return s; };
   { if (a && !ISO) { s = houseArt(a, w, h, v, snow, on, st, A, B); CACHE.set(key, s); return s; } }
   if (HST[st]) { HST[st](m, A, B, H, v, wc, e); return done(w * TILE + 60, h * TILE + 120); }
   m.box(-A / 2 - 1, -B / 2 - 1, 0, A + 2, B + 2, 2, '#8d8a80'); m.box(-A / 2, -B / 2, 2, A, B, H, wall); const g = w > 2 ? 21 : 15; m.gable(-A / 2 - 3, -B / 2 - 3, H + 2, A + 6, B + 6, g, snow ? '#eef4f6' : roof, wall); if (snow) m.box(-A / 2 - 3, B / 2 + 1, H + .5, A + 6, 2.2, 1.6, roof);

@@ -21,12 +21,12 @@ function bakeIso(m, w, h, ground = true) {
   const cv = mkc(Wd, Ht), g = cv.getContext('2d'), im = g.createImageData(Wd, Ht), D = im.data; let top = Ht;
   for (let i = 0; i < N; i++) {
     const X = (i % Wd + .5) / s - cx, Y = ((i / Wd | 0) + .5) / s - cy, j = i * 4;
-    if (id[i] < 0) { if (!ground) continue; const [x, y] = UV(X, Y), l = lit(x, y, 0); /* ground = 2: الظل وحده تحت رسمة محسّنة */ if (l < 1) { D[j] = 12; D[j + 1] = 18; D[j + 2] = 20; D[j + 3] = 92 * (1 - l); } continue; }
-    top = Math.min(top, i / Wd | 0); if (ground === 2) { D[j] = 12; D[j + 1] = 18; D[j + 2] = 20; D[j + 3] = 92; continue; }
+    if (id[i] < 0) { if (!ground || ground > 2) continue; const [x, y] = UV(X, Y), l = lit(x, y, 0); /* ground = 2: الظل وحده تحت رسمة محسّنة */ if (l < 1) { D[j] = 12; D[j + 1] = 18; D[j + 2] = 20; D[j + 3] = 92 * (1 - l); } continue; }
+    top = Math.min(top, i / Wd | 0); if (ground === 4) { if (m.t[id[i]].em > .9) D[j + 3] = 255; continue; } if (ground === 3) { const t = m.t[id[i]], zz = z[i] * .5 - Y * IK; if (t.n[2] > .2 && zz > 10) D[j + 3] = 255; continue; } if (ground === 2) { D[j] = 12; D[j + 1] = 18; D[j + 2] = 20; D[j + 3] = 92; continue; }
     const t = m.t[id[i]], V = Y * .5 + z[i] * IK, zz = z[i] * .5 - Y * IK, x = (V + X) * IA, y = (V - X) * IA, l = lit(x, y, zz), n = t.n, dif = Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[2]) * l, amb = .5 + n[2] * .15 + n[1] * .08 + n[0] * .02, ao = .78 + .22 * Math.min(1, zz / 10), k = Math.max(t.em, (amb + dif * .56) * ao); top = Math.min(top, i / Wd | 0);
     D[j] = Math.min(255, t.col[0] * k * (1 + dif * .05)); D[j + 1] = Math.min(255, t.col[1] * k); D[j + 2] = Math.min(255, t.col[2] * (k + (1 - dif) * .06)); D[j + 3] = 255;
   }
-  if (B3.ink && ground !== 2) { const F = B3.ink, C = i => m.t[id[i]].col, dc = (a, b) => { const p = C(a), r = C(b); return Math.abs(p[0] - r[0]) + Math.abs(p[1] - r[1]) + Math.abs(p[2] - r[2]); };
+  if (B3.ink && ground < 2) { const F = B3.ink, C = i => m.t[id[i]].col, dc = (a, b) => { const p = C(a), r = C(b); return Math.abs(p[0] - r[0]) + Math.abs(p[1] - r[1]) + Math.abs(p[2] - r[2]); };
     for (let y = 1; y < Ht - 1; y++) for (let x = 1; x < Wd - 1; x++) { const i = y * Wd + x; if (id[i] < 0) continue; let e = 0; for (const j of [i - 1, i + 1, i - Wd, i + Wd]) { if (id[j] < 0) continue; const d = z[j] - z[i]; if (d > F) e = Math.max(e, .6); else if (j === i + 1 || j === i + Wd) { const a = m.t[id[i]].n, b = m.t[id[j]].n; if (a[0] * b[0] + a[1] * b[1] + a[2] * b[2] < .35) e = Math.max(e, .3); else if (dc(i, j) > 90) e = Math.max(e, .26); } }
       const t = i * 4, em = m.t[id[i]].em, n = em ? 1 : 1 + (((x * 73856093 ^ y * 19349663) >>> 3) % 17 - 8) * .0055, L2 = D[t] * .3 + D[t + 1] * .59 + D[t + 2] * .11, k = (1 - e) * n; for (let c = 0; c < 3; c++) { const v = (L2 + (D[t + c] - L2) * 1.02 - 118) * 1.08 + 120; D[t + c] = Math.max(0, Math.min(255, v * k)); } } }
   g.putImageData(im, 0, 0); cv.W = w; cv.H = h; cv.top = cy - top / s; return cv;
@@ -75,6 +75,28 @@ function unitIso(c, u, f, col) {
   if (D.haul) for (const [a, q] of f === 'us' ? [[17, 0], [-17, 0]] : [[0, 17], [0, -17]]) { const [x, y] = at(a, q, P.h2 + 3); rotorAt(c, x, y - up, 17, R.time * (u.land ? 5 : 24) * (a + q > 0 ? 1 : -1), 3); }
   if (air && !pl && !D.haul) { const [x, y] = at(3, 0, P.h2 + 3); rotorAt(c, x, y - up, 21, R.time * 26 + u.id, f === 'su' ? 4 : 2); }
 }
+// ---------- البيوت: تلوين السقف والثلج والنوافذ المضاءة ----------
+// قناع السقف من المجسم نفسه (الوجوه المتجهة للأعلى)، لأن الرسمة تتبع حدوده.
+function houseIso(s, a, m, W, H, v, snow, on, st, lot, sw) {
+  const o = mkc(s.width, s.height), g = o.getContext('2d', { willReadFrequently: true }), q = s.width / s.W; o.W = s.W; o.H = s.H; stamp(o, a, 'us', FACTIONS.us.colors[0]);
+  const l = mkc(s.width, s.height), k = l.getContext('2d', { willReadFrequently: true }), dw = i => k.drawImage(i, (l.width - i.width) / 2, (l.height - i.height) / 2);
+  if (sw) { k.scale(-1, 1); k.drawImage(o, -l.width, 0); k.setTransform(1, 0, 0, 1, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, o.width, o.height); g.drawImage(l, 0, 0); k.clearRect(0, 0, l.width, l.height); }
+  const roof = (col, op, al) => { k.globalCompositeOperation = 'source-over'; k.clearRect(0, 0, l.width, l.height); k.filter = `blur(${q * .35}px)`; dw(mk); k.filter = 'none'; k.globalCompositeOperation = 'source-in'; k.fillStyle = col; k.fillRect(0, 0, l.width, l.height); k.globalCompositeOperation = 'destination-in'; k.drawImage(o, 0, 0); g.globalAlpha = al; g.globalCompositeOperation = op; g.drawImage(l, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; };
+  if (on) { // الزجاج وحده: مواضع النوافذ من المجسم، ثم الألوان الباردة الداكنة داخلها
+    const wm = bakeIso(m, W, H, 4); for (let i = 0; i < 8; i++) { k.setTransform(1, 0, 0, 1, Math.cos(i * .785) * q * 1.3, Math.sin(i * .785) * q * 1.3); dw(wm); } k.setTransform(1, 0, 0, 1, 0, 0);
+    const M = k.getImageData(0, 0, l.width, l.height).data, im = g.getImageData(0, 0, o.width, o.height), D = im.data; for (let i = 0; i < D.length; i += 4) { if (!M[i + 3] || D[i + 3] < 200 || D[i + 2] < D[i] - 4) continue; const L = (D[i] + D[i + 1] + D[i + 2]) / 765; if (L < .1 || L > .6) continue; const e = .62 + L; D[i] = 255 * Math.min(1, e * 1.05); D[i + 1] = 214 * Math.min(1, e); D[i + 2] = 122 * Math.min(1, e); } g.putImageData(im, 0, 0);
+  }
+  const mk = bakeIso(m, W, H, 3); if (ROOFC[st][v] !== '#ffffff') roof(ROOFC[st][v], 'multiply', 1); if (snow) roof('#f1f7fb', 'source-over', .76);
+  let c = s.getContext('2d'); c.drawImage(o, 0, 0);
+  if (lot) { // قطعة الأرض حول البيت تملأ ما يشغله على الخريطة
+    const n = Math.max(s.H, 100), r = mkc(s.width, Math.ceil(n * q)); r.W = s.W; r.H = r.height / q; c = r.getContext('2d'); c.save(); c.translate(r.width / 2, r.height / 2); c.scale(q, q);
+    onGround(c, 0, 0, () => { const e = lot * 16 - 3, R1 = (q => () => (q = (q * 16807) % 2147483647) / 2147483647)(v * 700 + st * 3100 + 511); rr(c, -e, -e, e * 2, e * 2, 4, snow ? '#c3ccd0' : st ? '#8d8c83' : '#8c8460'); rr(c, -e + 2, -e + 2, e * 2 - 4, e * 2 - 4, 3, snow ? '#dfe7ea' : st ? '#a09f95' : '#7f8a55');
+      if (st) { c.strokeStyle = 'rgba(60,62,58,.28)'; c.lineWidth = .8; c.beginPath(); for (let i = -e + 12; i < e; i += 12) { c.moveTo(i, -e + 2); c.lineTo(i, e - 2); c.moveTo(-e + 2, i); c.lineTo(e - 2, i); } c.stroke(); } else { rr(c, -9, 20, 14, e - 21, 2, snow ? '#c9d2d5' : '#a59b82'); for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(${snow ? '160,175,182' : '58,70,34'},.35)`; c.fillRect(-e + 4 + R1() * (e * 2 - 9), -e + 4 + R1() * (e * 2 - 9), 3, 1.2); } } });
+    c.restore(); c.drawImage(s, 0, (r.height - s.height) / 2); s = r;
+  }
+  return mips(s);
+}
+
 // ---------- المباني ----------
 const isoTop = b => b.k === 'house' ? [50, 58, 38, 44, 66][b.st || 0] : (bld3(b.k, (G.players[b.o] || NEU).fac, (G.players[b.o] || NEU).col).top || 60) - 6;
 function plate(c, b, col, a = 1) { onGround(c, b.x, b.y, () => { c.globalAlpha = a; rr(c, -b.w * 16 - 2, -b.h * 16 - 2, b.w * TILE + 4, b.h * TILE + 4, 6, col); }); }
