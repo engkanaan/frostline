@@ -27,6 +27,7 @@ function raster(P, Wd, Ht, z, id, val) { // مثلث بعمق؛ يحتفظ بأ�
   for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) { const X = x + .5, Y = y + .5, b = ((X - x0) * (y2 - y0) - (x2 - x0) * (Y - y0)) / A, c = ((x1 - x0) * (Y - y0) - (X - x0) * (y1 - y0)) / A; if (b < -1e-4 || c < -1e-4 || b + c > 1.0001) continue; const d = d0 + (d1 - d0) * b + (d2 - d0) * c, i = y * Wd + x; if (d > z[i]) { z[i] = d; if (id) id[i] = val; } }
 }
 function bake(m, w, h, ground = true) { // يعيد لوحة بنفس شكل sprite. ground: 2 تعني الظل وحده، ليوضع تحت رسمة محسّنة
+  if (ISO) return bakeIso(m, w, h, ground);
   const { kx, kz, L, SS: s } = B3, Wd = Math.ceil(w * s), Ht = Math.ceil(h * s), N = Wd * Ht, z = new Float32Array(N).fill(-1e9), id = new Int32Array(N).fill(-1), sx = L[0] / L[2], sy = L[1] / L[2], cx = w / 2, cy = h / 2;
   // خريطة الظل من جهة الضوء، بهامش حول الصورة
   const M = 40, q = 2, SW = Math.ceil((w + M * 2) * q), SH = Math.ceil((h + M * 2) * q), sh = new Float32Array(SW * SH).fill(-1);
@@ -269,7 +270,7 @@ const BAGS = (() => { const L = [], Q = rng(23); for (const [n, z, a0] of [[9, 0
 function wall3(dir, st, front) {
   const key = `TR${dir}_${st}${front ? 'f' : 'b'}`; let s = CACHE.get(key); if (s) return s; const A = dir / 16 * 6.2832, m = new Mesh(), n = Math.round(BAGS.length * st / 4), P = (a, k = 0) => [Math.cos(a) * (24 - k) - 3, Math.sin(a) * (31 - k)];
   if (!front) { m.lathe(0, 0, [[0, 27], [.9, 23], [1, 21]], '#8a6d47', 26, false); m.lathe(0, 0, [[.5, 21.5], [.6, .1]], '#5a452d', 26, false); for (const [x, y, q] of [[-14, 13, 3.4], [-17, -9, 2.8], [-9, 19, 2.4]]) m.dome(x, y, .6, q, '#7a5d3a', .7); m.box(-15, -4, .6, 7, 9, 5, '#5d6b46'); m.box(-15.2, .1, 2.6, 7.4, 1, 1.4, '#d8b24a'); }
-  BAGS.slice(0, n).forEach(({ a, z, c, w }) => { const sy = Math.sin(a + A) * 28; if (sy > 2 !== front) return; const [x, y] = P(a, z ? 1 : 0), t = a + 1.571 + w, dx = Math.cos(t) * 1.15, dy = Math.sin(t) * 1, L = 5.4, col = ['#cbb283', '#bda272', '#d6bf92', '#b39766'][c * 4 | 0], e = q => [x + dx * q, y + dy * q, z + 2.9]; m.limb(e(-L), e(-L * .72), 1.5, 2.7, dark(col, .1), 8).limb(e(-L * .72), e(L * .72), 2.8, 2.8, col, 9).limb(e(L * .72), e(L), 2.7, 1.5, dark(col, .1), 8); });
+  BAGS.slice(0, n).forEach(({ a, z, c, w }) => { const sy = (ISO ? Math.sin(a + A + .7854) : Math.sin(a + A)) * 28; if (sy > 2 !== front) return; const [x, y] = P(a, z ? 1 : 0), t = a + 1.571 + w, dx = Math.cos(t) * 1.15, dy = Math.sin(t) * 1, L = 5.4, col = ['#cbb283', '#bda272', '#d6bf92', '#b39766'][c * 4 | 0], e = q => [x + dx * q, y + dy * q, z + 2.9]; m.limb(e(-L), e(-L * .72), 1.5, 2.7, dark(col, .1), 8).limb(e(-L * .72), e(L * .72), 2.8, 2.8, col, 9).limb(e(L * .72), e(L), 2.7, 1.5, dark(col, .1), 8); });
   m.spin(A); const o = [B3.kx, B3.SS]; B3.kx = .12; B3.SS = 3; try { s = bake(m, 96, 88, !front); } finally { [B3.kx, B3.SS] = o; } CACHE.set(key, s); return s;
 }
 const dir16 = a => ((Math.round(a / 6.2832 * 16) % 16) + 16) % 16;

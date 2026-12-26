@@ -9,10 +9,10 @@ const lite = (c, t) => mix(c, '#ffffff', t), dark = (c, t) => mix(c, '#0c1418', 
 // انظر terrain.js
 
 // ---------- صور الوحدات (مخزّنة) ----------
-const CACHE = new Map(), SS = 3;
+let CACHE = new Map(), ISO = false; const SS = 3; // ISO: المنظور الأيزومتري، انظر iso.js
 function sprite(key, w, h, draw) { let s = CACHE.get(key); if (!s) { s = mkc(w * SS, h * SS); const c = s.getContext('2d'); c.scale(SS, SS); c.translate(w / 2, h / 2); c.lineJoin = 'round'; draw(c); s.W = w; s.H = h; CACHE.set(key, s); } return s; }
 // رسوم محسّنة من art/art.js: تحل محل الرسمة الأصلية إن وُجدت، ويُستبدل فيها لون الفريق
-const artOf = k => { const a = ART[k]; return a && a.img && a.img.naturalWidth ? a : null; };
+const artOf = k => { if (ISO && !/_(body|turret)$/.test(k)) return null; const a = ART[k]; return a && a.img && a.img.naturalWidth ? a : null; };
 const hsl = (r, g, b) => { r /= 255; g /= 255; b /= 255; const M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m, l = (M + m) / 2; if (!d) return [0, 0, l]; return [((M === r ? (g - b) / d : M === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 + 360) % 360, d / (1 - Math.abs(2 * l - 1)), l]; };
 function tint(a, f, col) { // نسخة الرسمة بلون لاعب آخر
   const base = FACTIONS[f].colors[0]; if (col === base) return a.img; a.by = a.by || {}; if (a.by[col]) return a.by[col];
@@ -102,7 +102,8 @@ const PROF = {
   react: { h1: 7, h2: 11.5, w: 11.2, q: .92, tz: 7, bx: 10.4, tq: .8 }, quad: { h1: 6.5, h2: 10.5, w: 9.7, q: .9, tz: 8, bx: 6, tq: .88 }, siege: { h1: 8, h2: 13.5, w: 13.2, q: .9, tz: 9, bx: 9, tq: .84 }, us_arty: { h1: 6.5, h2: 10, w: 9.2, q: .92, tz: 9, bx: 5, tq: .88 }, su_arty: { h1: 5, h2: 9, w: 8.4, q: .97, tz: 9, bx: 99, tq: .97 },
   miner: { h1: 5, h2: 12, w: 10.2, q: .98 }, us_mcu: { h1: 5, h2: 14, w: 10.2, q: .97 }, su_mcu: { h1: 8, h2: 14, w: 12.2, q: .92 }, repair: { h1: 5, h2: 13, w: 8.7, q: .96 }, caru: { h1: 5, h2: 7.5, w: 6.4, q: .9, tz: 5, bx: 4.6, tq: .85 }, cars: { h1: 5.5, h2: 10, w: 7.7, q: .93, tz: 4.5, bx: 6, tq: .85 }, scout: { h1: 5, h2: 10, w: 8, q: .84, tz: 5, bx: 4.4, tq: .8 },
   heli: { h1: 4, h2: 9, w: 6, q: .84 }, hauler: { h1: 4, h2: 11, w: 8.2, q: .9 }, fighter: { h1: 1.6, h2: 5.5, w: 4.4, q: .8 }, bomber: { h1: 2, h2: 7.5, w: 6.4, q: .84 },
-}, DIRS = 32, FRAMES = new Map(), VS = typeof screen !== 'undefined' && Math.min(screen.width, screen.height) < 600 ? 2.2 : 3;
+}, DIRS = 32, VS = typeof screen !== 'undefined' && Math.min(screen.width, screen.height) < 600 ? 2.2 : 3;
+let FRAMES = new Map();
 const profOf = (k, f) => PROF[f + '_' + k] || PROF[k];
 function cutOf(s, id, keep) { s.cut = s.cut || {}; if (s.cut[id]) return s.cut[id]; const o = mkc(Math.ceil(s.W * VS), Math.ceil(s.H * VS)), g = o.getContext('2d'), src = s.mip ? s.mip.reduce((b, m) => m.width >= o.width ? m : b, s) : s; g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, o.width, o.height); if (keep) { const [x0, x1, y1] = keep, X = v => (v + s.W / 2) * VS, Y = v => (v + s.H / 2) * VS; g.globalCompositeOperation = 'destination-in'; g.fillRect(X(x0), Y(-y1), X(x1) - X(x0), Y(y1) - Y(-y1)); } return s.cut[id] = o; }
 function toned(o, k) { const n = Math.round(k * 20); if (!n) return o; o.tone = o.tone || {}; if (o.tone[n]) return o.tone[n]; const t = mkc(o.width, o.height), g = t.getContext('2d'); g.drawImage(o, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(12,18,20,${n / 20})`; g.fillRect(0, 0, t.width, t.height); return o.tone[n] = t; }
@@ -189,7 +190,7 @@ function icon(k, fac, col, w = 72, h = 48) { // صورة زر الإنتاج
 function burst(x, y, big) { const n = big ? 16 : 7; R.fx.push({ k: 'flash', x, y, r: big ? 34 : 15, l: .16, m: .16 }); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = (big ? 90 : 55) * Math.random(); R.fx.push({ k: i % 3 ? 'fire' : 'smoke', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 12, r: (big ? 9 : 5) * (.6 + Math.random()), l: .4 + Math.random() * .6, m: 1 }); } }
 function scorch(x, y, r) { if (!R.ground) return; const c = R.ground.getContext('2d'), s = R.ground.width / W.size, g = c.createRadialGradient(x * s, y * s, 0, x * s, y * s, r * s); g.addColorStop(0, 'rgba(30,26,22,.5)'); g.addColorStop(1, 'rgba(30,26,22,0)'); c.fillStyle = g; c.fillRect((x - r) * s, (y - r) * s, r * 2 * s, r * 2 * s); }
 function addFx(e) {
-  if (e.t === 'bridge' && !isVis(e.x, e.y)) syncBridges(); if (!isVis(e.x, e.y) && !['built', 'made', 'out'].includes(e.t)) return;
+  const vis = e.vis ?? isVis(e.x, e.y); if (e.t === 'bridge' && !vis) syncBridges(); if (!vis && !['built', 'made', 'out'].includes(e.t)) return;
   if (e.t === 'shot') { if (e.w === 'blast' || e.w === 'rocket' || e.w === 'seeker') for (let i = 0; i < 3; i++) R.fx.push({ k: 'smoke', x: e.x - Math.cos(e.a) * i * 4, y: e.y - Math.sin(e.a) * i * 4, r: 4, l: .5, m: .5 }); R.fx.push({ k: 'flash', x: e.x, y: e.y - (e.k === 'heli' ? 16 : 0), r: e.w === 'bullet' ? 5 : 11, l: .07, m: .07 }); }
   if (e.t === 'hit') { const Y = e.y - (e.tk ? liftOf({ k: e.tk }) : 0), j = e.tk === 'airship' ? 46 : 8; if (['bullet', 'tower', 'flak', 'aagun'].includes(e.w)) R.fx.push({ k: 'spark', x: e.x + (Math.random() - .5) * j, y: Y + (Math.random() - .5) * j, r: 3, l: .12, m: .12 }); else burst(e.x + (Math.random() - .5) * (j - 8), Y + (Math.random() - .5) * (j - 8), e.big); if (e.big) scorch(e.x, e.y, 26); }
   if (e.t === 'die') { if (e.b) { for (let i = 0; i < e.w * e.h * 2; i++) burst(e.x + (Math.random() - .5) * e.w * 30, e.y + (Math.random() - .5) * e.h * 30, 1); scorch(e.x, e.y, e.w * 26); R.shake = e.quiet ? 0 : .35; } else if (e.k === 'airship') { const p = G.players[e.o]; R.fx.push({ k: 'fall', x: e.x, y: e.y, a: e.a, fac: p.fac, col: p.col, up: liftOf({ k: 'airship' }), l: 2.6, m: 2.6 }); for (let i = 0; i < 5; i++) burst(e.x + (Math.random() - .5) * 90, e.y - 160 + (Math.random() - .5) * 40, 1); } else if (e.air) { burst(e.x, e.y - liftOf({ k: e.k }), 1); scorch(e.x, e.y, 24); } else if (UNITS[e.k].cat !== 'inf') { burst(e.x, e.y, 1); scorch(e.x, e.y, 28); } else R.fx.push({ k: 'smoke', x: e.x, y: e.y, r: 6, l: .5, m: .5 }); }
@@ -221,7 +222,7 @@ function drawFx(c, dt) {
 // ---------- الإطار ----------
 function resize() { const b = R.cv.getBoundingClientRect(); R.dpr = Math.min(2, devicePixelRatio || 1); R.w = b.width; R.h = b.height; R.cv.width = R.w * R.dpr; R.cv.height = R.h * R.dpr; }
 function clampCam() { const m = R.cam, vw = R.w / m.z, vh = R.h / m.z, e = 90; m.x = vw > W.size + 2 * e ? W.size / 2 - vw / 2 : clamp(m.x, -e, W.size + e - vw); m.y = vh > W.size + 2 * e ? W.size / 2 - vh / 2 : clamp(m.y, -e, W.size + e - vh); }
-const toWorld = (sx, sy) => ({ x: R.cam.x + sx / R.cam.z, y: R.cam.y + sy / R.cam.z });
+let toWorld = (sx, sy) => ({ x: R.cam.x + sx / R.cam.z, y: R.cam.y + sy / R.cam.z });
 function initRender() { R.ground = paintGround(W.map, Math.min(32, (Math.min(screen.width, screen.height) < 600 ? 3000 : 4096) / W.n | 0)); R.fog = mkc(W.n, W.n); R.fogD = R.fog.getContext('2d').createImageData(W.n, W.n); R.fogA = new Float32Array(W.n * W.n).fill(255); R.mini = paintGround(W.map, 4); R.fx = []; R.pings = []; R.says = []; R.brOld = []; syncBridges(); prebake(); }
 function bar(c, x, y, w, h, q, en) { c.fillStyle = 'rgba(10,16,18,.75)'; c.fillRect(x - w / 2 - 1, y - 1, w + 2, h + 2); c.fillStyle = en ? '#ff5340' : q > .6 ? '#8fd06a' : q > .3 ? '#e8bd4a' : '#e0563f'; c.fillRect(x - w / 2, y, w * clamp(q, 0, 1), h); }
 function frame(dt, al, ui) {
@@ -278,7 +279,7 @@ function frame(dt, al, ui) {
   if (ui.box) { const b = ui.box, x = Math.min(b.x0, b.x1), y = Math.min(b.y0, b.y1), w = Math.abs(b.x1 - b.x0), h = Math.abs(b.y1 - b.y0); c.fillStyle = 'rgba(255,255,255,.1)'; c.fillRect(x, y, w, h); c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(x, y, w, h); }
 }
 // علامة المفتاح: بيضاء تنتظر النقر، صفراء تتحرك أثناء الإصلاح، حمراء عند نفاد الموارد
-const fixAt = b => ({ x: b.x + b.w * 16 - 2, y: b.y - b.h * 16 - (b.w === 1 ? 14 : 6), r: 13 / Math.max(.65, Math.min(1, R.cam.z)) });
+let fixAt = b => ({ x: b.x + b.w * 16 - 2, y: b.y - b.h * 16 - (b.w === 1 ? 14 : 6), r: 13 / Math.max(.65, Math.min(1, R.cam.z)) });
 function drawFix(c, b, hot) {
   const p = fixAt(b), col = b.rep ? b.poor ? '#ff6a50' : '#ffd65a' : '#f3f5f1'; circ(c, p.x + 1.5, p.y + 2, p.r, 'rgba(12,18,20,.35)'); circ(c, p.x, p.y, p.r * (hot ? 1.15 : 1), '#1c282e'); c.strokeStyle = col; c.lineWidth = hot ? 3 : 2; c.beginPath(); c.arc(p.x, p.y, p.r * (hot ? 1.15 : 1) - 1, b.rep ? -1.571 : 0, b.rep ? -1.571 + 6.283 * b.hp / b.max : 6.283); c.stroke();
   c.save(); c.translate(p.x, p.y); c.scale(p.r / 13, p.r / 13); c.rotate(-.785 + (b.rep && !b.poor ? Math.sin(R.time * 7) * .4 : 0)); c.fillStyle = col; c.fillRect(-6.5, -1.6, 9, 3.2); circ(c, -6, 0, 2.4, col); circ(c, 4.6, 0, 4.4, col); c.fillStyle = '#1c282e'; c.fillRect(4.4, -1.6, 6, 3.2); circ(c, -6, 0, .9, '#1c282e'); c.restore();
@@ -323,7 +324,7 @@ function syncBridges() { // يرسم الماء والحطام مكان الجس
     const xs = b.cells.map(c => c % n), ys = b.cells.map(c => c / n | 0), x0 = (Math.min(...xs) - 1) * TILE * q | 0, y0 = (Math.min(...ys) - 1) * TILE * q | 0, w = (Math.max(...xs) - Math.min(...xs) + 3) * TILE * q | 0, h = (Math.max(...ys) - Math.min(...ys) + 3) * TILE * q | 0;
     if (!down) { g.clearRect(x0, y0, w, h); g.drawImage(old, x0, y0); R.brOld[i] = null; return; }
     const cv = mkc(w, h); cv.getContext('2d').drawImage(R.ground, x0, y0, w, h, 0, 0, w, h); R.brOld[i] = cv; g.save(); g.scale(q, q); const Q = rng(i * 53 + 11), set = new Set(b.cells);
-    for (const c of b.cells) { const x = c % n * TILE, y = (c / n | 0) * TILE, rim = [c - 1, c + 1, c - n, c + n].some(j => PASS[W.map.t[j]] && !set.has(j)); g.fillStyle = P.water; g.fillRect(x - 1, y - 1, 34, 34); if (!rim) { g.fillStyle = P.deep; g.fillRect(x - 1, y - 1, 34, 34); } }
+    for (const c of b.cells) { const x = c % n * TILE, y = (c / n | 0) * TILE, rim = [c - 1, c + 1, c - n, c + n].some(j => PASS[W.map.t[j]] && !set.has(j)); g.fillStyle = P.water; g.fillRect(x - 1, y - 1, 34, 34); if (!rim) { g.fillStyle = P.deep; g.fillRect(x - 1, y - 1, 34, 34); } for (const [j, a, b, w2, h2] of [[c - 1, -5, 0, 8, 32], [c + 1, 29, 0, 8, 32], [c - n, 0, -5, 32, 8], [c + n, 0, 29, 32, 8]]) if (W.map.t[j] === T.WATER) { g.fillStyle = rim ? P.water : P.deep; g.fillRect(x + a, y + b, w2, h2); } }
     for (const c of b.cells) { const x = c % n * TILE, y = (c / n | 0) * TILE; for (const [j, dx, dy] of [[c - 1, 0, .5], [c + 1, 1, .5], [c - n, .5, 0], [c + n, .5, 1]]) if (PASS[W.map.t[j]] && !set.has(j)) for (let k = 0; k < 4; k++) { const a = Math.atan2(.5 - dy, .5 - dx), sx = x + dx * 32 + (dx === .5 ? k * 8 - 12 : 0), sy = y + dy * 32 + (dy === .5 ? k * 8 - 12 : 0); g.save(); g.translate(sx, sy); g.rotate(a); g.fillStyle = k % 2 ? '#8b7253' : '#a58a66'; g.fillRect(-2, -3, 6 + Q() * 13, 6.4); g.fillStyle = '#4d3d2b'; g.fillRect(-2, 2.4, 6, 1.2); g.restore(); } }
     for (let k = 0; k < b.cells.length * 1.4; k++) { const c = b.cells[Q() * b.cells.length | 0]; g.save(); g.translate((c % n + Q()) * TILE, ((c / n | 0) + Q()) * TILE); g.rotate(Q() * 6.28); g.fillStyle = Q() < .5 ? '#7a6247' : '#5b4934'; g.fillRect(-7, -1.8, 10 + Q() * 7, 3.6); g.restore(); } g.restore(); });
 }
