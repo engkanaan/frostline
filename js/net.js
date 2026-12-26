@@ -16,18 +16,18 @@ const Wire = {
     this.ticks.add(tick); go();
     return { send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }, close() { end(); }, kick() { if (next) go(); } };
   },
-  // اتصال واحد بين جهازين. الرسائل الكبيرة تُقطّع
+  // اتصال واحد بين جهازين. الرسائل الكبيرة تُقطّع. خادم PeerJS يفحص شكل الرسالة ويقطع من يخالف مكتبته، فالحقول هنا كحقولها تمامًا
   link(sig, dst) {
-    const pc = new RTCPeerConnection({ iceServers: this.ice }), L = { pc, open: false, last: Date.now(), onopen() {}, onmsg() {}, onclose() {} }, wait = []; let ch = null, part = '', remote = false, shut = false;
+    const pc = new RTCPeerConnection({ iceServers: this.ice }), L = { pc, open: false, last: Date.now(), onopen() {}, onmsg() {}, onclose() {} }, wait = []; let ch = null, part = '', remote = false, shut = false, cid = 'dc_' + this.rid(11); const tell = (type, p) => sig.send({ type, payload: { ...p, type: 'data', connectionId: cid }, dst });
     L.send = m => { if (!ch || ch.readyState !== 'open') return; const s = typeof m === 'string' ? m : JSON.stringify(m); try { for (let i = 0; i < s.length; i += 14000) ch.send((i + 14000 < s.length ? '+' : '.') + s.slice(i, i + 14000)); } catch { L.close(); } };
     L.close = quiet => { if (shut) return; shut = true; L.open = false; clearInterval(beat); setTimeout(() => { try { pc.close(); } catch {} }, 300); if (!quiet) L.onclose(); };
     const beat = setInterval(() => { if (!L.open) return; L.send('{"t":"i"}'); if (Date.now() - L.last > 12000) L.close(); }, 2000);
     const use = c => { ch = c; const ready = () => { if (L.open) return; L.open = true; L.last = Date.now(); L.onopen(); }; ch.onopen = ready; if (ch.readyState === 'open') setTimeout(ready); ch.onclose = () => L.close(); ch.onmessage = e => { L.last = Date.now(); if (typeof e.data !== 'string') return; part += e.data.slice(1); if (part.length > 3e6) return L.close(); if (e.data[0] === '+') return; let m; try { m = JSON.parse(part); } catch { m = null; } part = ''; if (m && m.t !== 'i') L.onmsg(m); }; };
-    pc.ondatachannel = e => use(e.channel); pc.onicecandidate = e => { if (e.candidate) sig.send({ type: 'CANDIDATE', dst, payload: { candidate: e.candidate.toJSON() } }); };
+    pc.ondatachannel = e => use(e.channel); pc.onicecandidate = e => { if (e.candidate && e.candidate.candidate) tell('CANDIDATE', { candidate: e.candidate.toJSON() }); };
     pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') L.close(); };
     const flush = () => { remote = true; for (const c of wait.splice(0)) pc.addIceCandidate(c).catch(() => {}); };
-    L.offer = async () => { use(pc.createDataChannel('g')); await pc.setLocalDescription(await pc.createOffer()); sig.send({ type: 'OFFER', dst, payload: { sdp: pc.localDescription.sdp } }); };
-    L.signal = async m => { const p = m.payload || {}; try { if (m.type === 'OFFER') { await pc.setRemoteDescription({ type: 'offer', sdp: p.sdp }); flush(); await pc.setLocalDescription(await pc.createAnswer()); sig.send({ type: 'ANSWER', dst, payload: { sdp: pc.localDescription.sdp } }); } else if (m.type === 'ANSWER') { await pc.setRemoteDescription({ type: 'answer', sdp: p.sdp }); flush(); } else if (m.type === 'CANDIDATE' && p.candidate) remote ? await pc.addIceCandidate(p.candidate) : wait.push(p.candidate); } catch { if (m.type !== 'CANDIDATE') L.close(); } };
+    L.offer = async () => { use(pc.createDataChannel('g')); await pc.setLocalDescription(await pc.createOffer()); tell('OFFER', { sdp: { type: 'offer', sdp: pc.localDescription.sdp }, label: cid, reliable: true, serialization: 'binary' }); };
+    L.signal = async m => { const p = m.payload || {}, sdp = p.sdp && p.sdp.sdp || p.sdp; try { if (m.type === 'OFFER') { cid = String(p.connectionId || cid); await pc.setRemoteDescription({ type: 'offer', sdp }); flush(); await pc.setLocalDescription(await pc.createAnswer()); tell('ANSWER', { sdp: { type: 'answer', sdp: pc.localDescription.sdp } }); } else if (m.type === 'ANSWER') { await pc.setRemoteDescription({ type: 'answer', sdp }); flush(); } else if (m.type === 'CANDIDATE' && p.candidate) remote ? await pc.addIceCandidate(p.candidate) : wait.push(p.candidate); } catch { if (m.type !== 'CANDIDATE') L.close(); } };
     return L;
   },
 };
