@@ -35,7 +35,7 @@ function softFx(c, f, q) { f.v ??= Math.random() * 6 | 0; if (f.k === 'smoke') s
 // ---------- قائمة المؤثرات ----------
 R.fz = []; R.wr = []; R.bref = new Map();
 let fxSlow = 1 / 60; // متوسط زمن الإطار: الجهاز البطيء يرسم مؤثرات أقل
-const fxCap = () => fxSlow > 1 / 26 ? 170 : fxSlow > 1 / 40 ? 300 : 520;
+const fxCap = () => fxSlow > 1 / 26 ? 130 : fxSlow > 1 / 45 ? 220 : 340;
 const Z = f => { if (R.fz.length < fxCap() || f.k === 'crash' || f.k === 'fold') { f.m = f.l; R.fz.push(f); } };
 const onScr = (x, y) => { const m = R.cam; return x > m.x - 80 && y > m.y - 80 && x < m.x + R.w / m.z + 80 && y < m.y + R.h / m.z + 80; };
 const quake = (x, y, v) => { if (onScr(x, y)) R.shake = Math.min(.62, Math.max(0, R.shake) + v); };

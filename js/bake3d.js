@@ -141,9 +141,12 @@ function house3(w, h, v, snow, on, st = 0) {
   m.win(-A / 2, B / 2, 8, A, w, 7, 8, wc, e); m.winR(A / 2, -B / 2, 8, B, h, 6, 8, wc, e); m.box(-4.5, B / 2, 2, 9, 1.4, 13, '#5b3f2a'); m.box(-6, B / 2, 0, 12, 5, 2, '#9c998e'); m.box(A / 2 - 15, -B / 4 - 4, H + 6, 8, 8, g + 3, '#93604d'); m.box(A / 2 - 16, -B / 4 - 5, H + g + 9, 10, 10, 2, '#6f4a3c');
   return done(w * TILE + 60, h * TILE + 96);
 }
+// صورة ناقصة أثناء اللعب: تُبنى في وقت الفراغ، وتُعرض أقرب صورة جاهزة حتى تكتمل
+const LATER = new Set(); function later(key, f) { if (LATER.has(key)) return; LATER.add(key); const m = ISO; BQ.unshift(() => { LATER.delete(key); if (ISO === m) f(); }); bakeSoon(null); }
 // التجهيز المسبق على دفعات صغيرة كي لا تتوقف الشاشة
 const BQ = []; let bqOn = false;
-function bakeSoon(fn) { BQ.push(fn); if (bqOn) return; bqOn = true; const go = () => { const f = BQ.shift(); if (!f) { bqOn = false; return; } try { f(); } finally { setTimeout(go, 12); } }; setTimeout(go, 12); }
+function bakeSoon(fn) { if (fn) BQ.push(fn); if (bqOn) return; bqOn = true; const go = () => { const f = BQ.shift(); if (!f) { bqOn = false; return; } try { f(); } finally { idle(go); } }; idle(go); }
+const idle = f => typeof requestIdleCallback === 'function' ? requestIdleCallback(f, { timeout: 120 }) : setTimeout(f, 12); // في وقت الفراغ بين الإطارات
 function prebake() { for (const k of new Set(G.gold.map(o => o.k))) for (let v = 0; v < 8; v++) bakeSoon(() => lode(k, v, 3)); for (const p of G.players) for (const k of ['rifle', 'eng', 'at', 'aa', 'sapper']) for (let d = 0; d < 8; d++) bakeSoon(() => { manB = 0; man3(k, p.fac, p.col, d, 0, false, 0); }); for (const p of G.players) for (const k in D3) if (BLDS[k]) bakeSoon(() => bld3(k, p.fac, p.col)); }
 // ---------- الطائرات الكبيرة: مجسمات بزوايا محفوظة ----------
 Mesh.prototype.hull = function (x, y, z, len, prof, col, band, ry = 1) { // جسم انسيابي على محور x؛ prof نصف القطر عند t من 0 إلى 1، وband لون حسب t
@@ -249,7 +252,7 @@ function manMesh(k, f, col, step, low, role, pose) {
 let manB = 0; const MANS = { eng: 1.28, sapper: 1.28 };
 function man3(k, f, col, d, fr, low, role, pose) { // صورة جندي جاهزة، نقطة أصلها بين القدمين
   const st = low || pose ? 0 : [0, 1, 0, -1][fr], ro = k === 'at' || k === 'aa' ? role ? 1 : 0 : 0, id = (d, st, p) => `M${k}${f}${col}${d}_${st}${low ? 1 : 0}${ro}${p || ''}`, key = id(d, st, pose); let s = CACHE.get(key); if (s) return s;
-  if (manB > 0) { const alt = CACHE.get(id(d, 0)) || CACHE.get(id((d + 1) % 8, 0)) || CACHE.get(id((d + 7) % 8, 0)); if (alt) return alt; } manB++; // لا نبني أكثر من صورة في الإطار الواحد
+  if (manB > -5) { let alt; for (const e of [0, 1, 7, 2, 6, 3, 5, 4]) if (alt = CACHE.get(id((d + e) % 8, 0))) break; if (alt) { later('m' + ISO + key, () => { manB = -9; man3(k, f, col, d, fr, low, role, pose); }); return alt; } } manB++; // لا نبني أكثر من صورة في الإطار الواحد
   const m = manMesh(k, f, col, st, low, ro, pose), z = MANS[k] || 1.14; for (const t of m.t) for (const p of ['a', 'b', 'c']) t[p] = t[p].map(v => v * z); m.spin(d * .7854); const W = 66, H = 104, o = [B3.kx, B3.kz, B3.SS]; B3.kx = .05; B3.kz = .84; B3.SS = 4; let g; try { g = inked(() => bake(m, W, H, false), 2.2); } finally { [B3.kx, B3.kz, B3.SS] = o; }
   const w = g.width, D = g.getContext('2d').getImageData(0, 0, w, g.height).data; let x0 = w, x1 = 0, y0 = g.height, y1 = 0; for (let i = 3, n = 0; i < D.length; i += 4, n++) if (D[i]) { const x = n % w, y = n / w | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } x0 -= 4; y0 -= 4; x1 += 5; y1 += 5;
   // حدّ داكن رفيع يفصل الجندي عن الأرض

@@ -35,8 +35,10 @@ function bakeIso(m, w, h, ground = true) {
 
 // ---------- المركبات: طبقات الرسمة العلوية نفسها، ممالة على أرض أيزومترية ----------
 const IDIR = 64, bright = o => { if (o.br) return o.br; const t = mkc(o.width, o.height), g = t.getContext('2d'); g.drawImage(o, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,244,214,.2)'; g.fillRect(0, 0, t.width, t.height); return o.br = t; };
+let vehNow = false;
 function vehIso(key, s, P, tur, d, ground) {
   const id = `I${key}${tur ? 't' : ground ? 'b' : 'n'}${d}`; let o = FRAMES.get(id); if (o) { FRAMES.delete(id); FRAMES.set(id, o); return o; }
+  if (!vehNow) for (const e of [1, -1, 2, -2, 3, -3, 4, -4, 5, -5]) { const alt = FRAMES.get(`I${key}${tur ? 't' : ground ? 'b' : 'n'}${(d + e + IDIR) % IDIR}`); if (alt) { later(id, () => { vehNow = true; try { vehIso(key, s, P, tur, d, ground); } finally { vehNow = false; } }); return alt; } }
   const a = d / IDIR * 6.2832, W = s.W, H = s.H, C = Math.cos(a), Q = Math.sin(a), M = [(C - Q) * IA, (C + Q) * IB, (-Q - C) * IA, (C - Q) * IB], [l, r, u, v] = boundsOf(s), X = [], Y = [], top = tur ? P.tz : P.h2, shx = -IL[0] / IL[2], shy = -IL[1] / IL[2], sU = (shx - shy) * IA, sV = (shx + shy) * IB;
   for (const [x, y] of [[l, u], [r, u], [l, v], [r, v]]) { X.push(x * M[0] + y * M[2]); Y.push(x * M[1] + y * M[3]); }
   const x0 = Math.min(...X) - 1, x1 = Math.max(...X) + (ground ? top * sU : 0) + 1, y0 = Math.min(...Y) - top * IK - 1, y1 = Math.max(...Y) + 1, cx = -x0 * VS, cy = -y0 * VS; o = mkc(Math.ceil((x1 - x0) * VS), Math.ceil((y1 - y0) * VS)); o.x = x0; o.y = y0; o.W = o.width / VS; o.H = o.height / VS; const g = o.getContext('2d'); g.imageSmoothingQuality = 'high';
@@ -76,6 +78,10 @@ function unitIso(c, u, f, col) {
   if (D.haul) for (const [a, q] of f === 'us' ? [[17, 0], [-17, 0]] : [[0, 17], [0, -17]]) { const [x, y] = at(a, q, P.h2 + 3); rotorAt(c, x, y - up, 17, R.time * (u.land ? 5 : 24) * (a + q > 0 ? 1 : -1), 3); }
   if (air && !pl && !D.haul) { const [x, y] = at(3, 0, P.h2 + 3); rotorAt(c, x, y - up, 21, R.time * 26 + u.id, f === 'su' ? 4 : 2); }
 }
+// أول ظهور لكل نوع يحتاج تلوينًا وتصييرًا: يُجهَّز في وقت الفراغ بعد بدء اللعب
+function preVeh() { const h0 = G.players[ME] && baseOf(ME), D = b => h0 ? Math.hypot(b.x - h0.x, b.y - h0.y) : 0, G0 = G, go = f => bakeSoon(() => { if (ISO && G === G0) f(); }), L = G.blds.filter(b => b.o < 0).sort((p, q) => D(p) - D(q)), oil = L.some(b => b.k === 'oil');
+  for (const b of L) if (b.k === 'house') go(() => house3(b.w, b.h, b.id % 4, W.map.def.snow, false, b.st || 0)); else go(() => bld3(b.k, NEU.fac, NEU.col)); if (oil) { go(() => pump3('#aeb4ae', 4)); for (const p of G.players) for (let i = 0; i < 20; i++) go(() => pump3(p.col, i)); } go(() => crates()); for (const k of new Set(L.filter(b => b.k === 'house').map(b => [b.w, b.h, b.id % 4, b.st || 0].join()))) { const [w, h, v, st] = k.split(',').map(Number); go(() => house3(w, h, v, W.map.def.snow, true, st)); }
+  const cv = mkc(8, 8), c = cv.getContext('2d'); for (const p of G.players) for (const k in UNITS) if (UNITS[k].cat !== 'inf' && (!UNITS[k].fac || UNITS[k].fac === p.fac)) for (let q = 0; q < 8; q++) bakeSoon(() => { if (ISO) { const a = q * .785, n = R.fx.length; unitIso(c, { k, id: 1, rx: 0, ry: 0, x: 0, y: 0, a, t: a, hp: 1, max: 1, mv: 0, cd: 0, tg: 0, load: 0, val: 0, lm: 1e9 }, p.fac, p.col); R.fx.length = Math.min(R.fx.length, n); } }); }
 // ---------- البيوت: تلوين السقف والثلج والنوافذ المضاءة ----------
 // قناع السقف من المجسم نفسه (الوجوه المتجهة للأعلى)، لأن الرسمة تتبع حدوده.
 function houseIso(s, a, m, W, H, v, snow, on, st, lot, sw) {
@@ -106,12 +112,12 @@ function lost(e, M) { // هل اختفى معظم الوحدة؟ نقاط على
 const GH = [mkc(1, 1), mkc(1, 1), mkc(1, 1)];
 const GHC = new Map(); // الخط محفوظ لكل وحدة ويتجدد ثماني مرات في الثانية
 function ghost(c, e, p, M) {
-  const q = Math.min(2, c.getTransform().a), old = GHC.get(e.id), [X, Y] = PV(e.rx, e.ry); if (old && old.q === q && R.time >= old.t && R.time - old.t < .125) { c.drawImage(old.cv, X - 65, Y - 78, old.W, old.H); return; }
+  const q = Math.min(1.6, c.getTransform().a), old = GHC.get(e.id), [X, Y] = PV(e.rx, e.ry); if (GHC.at !== R.time) { GHC.at = R.time; GHC.n = 2; } if (old && (GHC.n <= 0 || R.time >= old.t && R.time - old.t < .12)) { c.drawImage(old.cv, X - 65, Y - 78, old.W, old.H); return; } if (GHC.n-- <= 0) return;
   const w = Math.ceil(130 * q), h = Math.ceil(110 * q), [U, V] = PV(e.rx, e.ry), x = U - 65, y = V - 78, [A, B, O] = GH.map(k => { if (k.width !== w || k.height !== h) { k.width = w; k.height = h; } const g = k.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, w, h); return g; });
   A.setTransform(q, 0, 0, q, -x * q, -y * q); noSh = true; try { unitIso(A, e, p.fac, p.col); } finally { noSh = false; } A.setTransform(1, 0, 0, 1, 0, 0); A.globalCompositeOperation = 'source-in'; A.fillStyle = mix(p.col, '#ffffff', .45); A.fillRect(0, 0, w, h);
   const t = Math.max(1, q * .6); for (let i = 0; i < 8; i++) O.drawImage(GH[0], Math.cos(i * .785) * t, Math.sin(i * .785) * t); O.globalCompositeOperation = 'destination-out'; O.drawImage(GH[0], 0, 0);
   B.setTransform(q, 0, 0, q, -x * q, -y * q); for (const m of M) B.drawImage(m.cv, m.x, m.y, m.W, m.H); for (const g of [A, O]) { g.globalCompositeOperation = 'destination-in'; g.drawImage(GH[1], 0, 0); }
-  const o = old && old.cv.width === w ? old.cv : mkc(w, h), g = o.getContext('2d'); g.clearRect(0, 0, w, h); g.globalAlpha = .2; g.drawImage(GH[0], 0, 0); g.globalAlpha = .9; g.drawImage(GH[2], 0, 0); g.globalAlpha = 1; if (GHC.size > 80) GHC.clear(); GHC.set(e.id, { cv: o, q, t: R.time - Math.random() * .03, W: w / q, H: h / q }); c.drawImage(o, x, y, w / q, h / q);
+  const o = old && old.cv.width === w ? old.cv : mkc(w, h), g = o.getContext('2d'); g.clearRect(0, 0, w, h); g.globalAlpha = .2; g.drawImage(GH[0], 0, 0); g.globalAlpha = .9; g.drawImage(GH[2], 0, 0); g.globalAlpha = 1; if (GHC.size > 80) GHC.clear(); GHC.set(e.id, { cv: o, q, t: R.time + Math.random() * 1e-4, W: w / q, H: h / q }); c.drawImage(o, x, y, w / q, h / q);
 }
 
 // ---------- المباني ----------
@@ -152,11 +158,11 @@ function hit(u, v, o) { // أقرب سطح للكاميرا عند نقطة ال
   const [x0, y0] = UV(u, v), n = LAND.n, i = Math.floor(x0 / 32), j = Math.floor(y0 / 32), top = LAND.M[flipOf(i, n) | flipOf(j, n) << 1][foldI(j, n) * n + foldI(i, n)], Z = IK * 2 * IA; let up = top + 1;
   for (let z = top + .5; z > -11; z -= z > 8 ? 2 : 1.2) { const d = z * Z; if (rawH(x0 + d, y0 + d) >= z) { let lo = z - .6, hi = up; for (let q = 0; q < 4; q++) { const t = (lo + hi) / 2, e = t * Z; if (hAt(x0 + e, y0 + e) >= t) lo = t; else hi = t; } const e = lo * Z; o.x = x0 + e; o.y = y0 + e; o.z = lo; o.h = hAt(o.x, o.y); return o; } up = z; } o.x = x0; o.y = y0; o.z = 0; o.h = 0; return o;
 }
-function renderLand(g, U0, V0, w, h) { // يصيّر قطعة من مستوى العرض، بالبكسل
-  const { S, tex, nz } = LAND, P = W.map.def.pal, im = g.getImageData(0, 0, w, h), D = im.data, o = {}, n = LAND.n, sz = n * 32, TW = tex.width, X = tex.data, k = TW / sz, rk = hex(P.rock), rt = hex(P.rockTop), sh = hex(mix(P.shore, P.g[2], .35)), br = hex('#7a6247'), lx = IL[0] / IL[2], ly = IL[1] / IL[2];
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+function renderLand(D, U0, V0, w, h, j0, j1, cell) { // يصيّر صفوفًا من قطعة. cell: مربع واحد فقط (الجزء الصخري الذي يُعاد رسمه فوق ما خلفه)
+  const { S, tex, nz } = LAND, P = W.map.def.pal, o = {}, n = LAND.n, sz = n * 32, TW = tex.width, X = tex.data, k = TW / sz, rk = hex(P.rock), rt = hex(P.rockTop), sh = hex(mix(P.shore, P.g[2], .35)), br = hex('#7a6247'), lx = IL[0] / IL[2], ly = IL[1] / IL[2];
+  for (let j = j0; j < j1; j++) for (let i = 0; i < w; i++) {
     const u = (U0 + i + .5) / S, v = (V0 + j + .5) / S, [gx, gy] = UV(u, v); const ci = Math.floor(gx / 32), cj = Math.floor(gy / 32); if (!LAND.near[flipOf(ci, n) | flipOf(cj, n) << 1][foldI(cj, n) * n + foldI(ci, n)]) continue;
-    hit(u, v, o); const ox = fold(o.x, sz), oy = fold(o.y, sz); let R0, G0, B0, q = 1; const z = o.z; let a = hAt(o.x - 2, o.y) - hAt(o.x + 2, o.y), b = hAt(o.x, o.y - 2) - hAt(o.x, o.y + 2); const l = Math.hypot(a, b) || 1, wall = (l > 4.2 || o.h > z + 1.6) && a + b > -.25 * l;
+    hit(u, v, o); if (cell && ((o.x / 32 | 0) !== cell[0] || (o.y / 32 | 0) !== cell[1] || o.z < 1.5)) continue; const ox = fold(o.x, sz), oy = fold(o.y, sz); let R0, G0, B0, q = 1; const z = o.z; let a = hAt(o.x - 2, o.y) - hAt(o.x + 2, o.y), b = hAt(o.x, o.y - 2) - hAt(o.x, o.y + 2); const l = Math.hypot(a, b) || 1, wall = (l > 4.2 || o.h > z + 1.6) && a + b > -.25 * l;
     if (wall) { a /= l; b /= l; const dif = Math.max(0, a * IL[0] + b * IL[1]);
       if (z > .5) { const s1 = nz(o.x * .045 + z * .02, z * .3 + nz(o.x * .03, o.y * .03) * 5), s2 = nz((o.x - o.y) * .14, z * .09), m = .25 + s1 * .5; R0 = rk[0] + (rt[0] - rk[0]) * m; G0 = rk[1] + (rt[1] - rk[1]) * m; B0 = rk[2] + (rt[2] - rk[2]) * m; q = (.5 + dif * .72) * (.72 + s2 * .42) * (.66 + .34 * Math.min(1, z / 12)); if (hAt(o.x - a * 3, o.y - b * 3) - z < 4) q *= 1.18; }
       else { const tl = W.map.t[(oy / 32 | 0) * n + (ox / 32 | 0)] === T.BRIDGE, A = tl ? br : sh; [R0, G0, B0] = A; q = (.5 + dif * .5) * (.8 + nz(o.x * .1, z * .5) * .3) * (.8 + .2 * (z + 9) / 9); } }
@@ -165,30 +171,53 @@ function renderLand(g, U0, V0, w, h) { // يصيّر قطعة من مستوى ا
     if (!wall || z > 0) { for (let e = 4; e < 52; e += 5) if (rawH(o.x + lx * e, o.y + ly * e) > z + e + 2) { q *= .64; break; } }
     const p = (j * w + i) * 4; D[p] = R0 * q; D[p + 1] = G0 * q; D[p + 2] = B0 * q; D[p + 3] = 255;
   }
-  g.putImageData(im, 0, 0);
 }
+// ---------- طابور رسم الأرض: خيط خلفي، وإن مُنع فدفعات قصيرة داخل الصفحة ----------
+const LW = { w: null, busy: null, Q: new Map(), gen: 0, off: false };
+function landInit(keep) { // keep: تغيّر جسر فقط، فالطلبات المعلقة تُعاد بالبيانات الجديدة
+  LW.gen++; if (!keep) LW.Q.clear(); else if (LW.busy) LW.Q.set(LW.busy.k, LW.busy); LW.busy = null; const L = LAND, msg = { init: 1, gen: LW.gen, seed: L.n * 7 + 3, S: L.S, n: L.n, N: L.N, H: L.H, M: L.M, near: L.near, tw: L.tex.width, tex: L.tex.data.buffer, pal: W.map.def.pal, t: Array.from(W.map.t) };
+  if (!LW.w && !LW.off) try {
+    const src = `const IA=${IA},IB=${IB},IK=${IK},IL=${JSON.stringify(IL)},T=${JSON.stringify(T)};const PV=${PV},UV=${UV},fold=${fold},foldI=${foldI},flipOf=${flipOf},rawH=${rawH},hAt=${hAt},hex=${hex},mix=${mix};const rng=${rng};${noiseGrid}\n${hit}\n${renderLand}\nlet LAND,W;onmessage=e=>{const m=e.data;if(m.init){LAND={S:m.S,n:m.n,N:m.N,H:m.H,M:m.M,near:m.near,nz:noiseGrid(m.seed,64),tex:{width:m.tw,data:new Uint8ClampedArray(m.tex)}};W={map:{def:{pal:m.pal},t:m.t}};return;}const D=new Uint8ClampedArray(m.w*m.h*4);renderLand(D,m.U,m.V,m.w,m.h,0,m.h,m.cell);postMessage({k:m.k,gen:m.gen,D},[D.buffer]);};`;
+    LW.w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    LW.w.onmessage = e => { const m = e.data; if (m.gen !== LW.gen || !LW.busy) return; const q = LW.busy; LW.busy = null; landDone(q, m.D); landPump(); };
+    LW.w.onerror = e => { e.preventDefault && e.preventDefault(); LW.w = null; LW.off = true; LW.busy = null; if (!LAND.tex.data.length) LAND.tex = groundPix(); }; // الصفحة تكمل العمل بنفسها
+  } catch (e) { LW.w = null; LW.off = true; }
+  if (LW.w) LW.w.postMessage(msg, [msg.tex]);
+}
+const groundPix = () => R.ground.getContext('2d').getImageData(0, 0, R.ground.width, R.ground.height);
+function landDone(q, D) { const im = new ImageData(D, q.w, q.h), cv = mkc(q.w, q.h); cv.getContext('2d').putImageData(im, 0, 0); q.f(cv); }
+function landNext() { // الأقرب للكاميرا أولًا
+  const m = R.cam, x = (m.x + R.w / m.z / 2) * LAND.S, y = (m.y + R.h / m.z / 2) * LAND.S; let b = null, bd = 1e12; for (const q of LW.Q.values()) { const d = Math.hypot(q.U + q.w / 2 - x, (q.V + q.h / 2 - y) * 1.5) + (q.cell ? 260 : 0); if (d < bd) { bd = d; b = q; } } if (b) LW.Q.delete(b.k); return b;
+}
+function landPump() { if (LW.w && !LW.busy) { const q = LW.busy = landNext(); if (q) LW.w.postMessage({ k: q.k, gen: LW.gen, U: q.U, V: q.V, w: q.w, h: q.h, cell: q.cell }); } }
+function landSlice(ms) { // بلا خيط خلفي: بضعة ملّي ثانية في كل إطار
+  const t = performance.now(); while (performance.now() - t < ms) { if (!LW.busy) { LW.busy = landNext(); if (!LW.busy) return; LW.busy.D = new Uint8ClampedArray(LW.busy.w * LW.busy.h * 4); LW.busy.row = 0; } const q = LW.busy, e = Math.min(q.h, q.row + 8); renderLand(q.D, q.U, q.V, q.w, q.h, q.row, e, q.cell); q.row = e; if (e === q.h) { LW.busy = null; landDone(q, q.D); } }
+}
+const landAsk = q => { if (!(LW.busy && LW.busy.k === q.k)) LW.Q.set(q.k, q); };
 const tiled = f => { for (const y of [-1, 0, 1]) for (const x of [-1, 0, 1]) f(x < 0 ? 0 : x > 0 ? 2 : 0, y < 0 ? 0 : y > 0 ? 2 : 0, x ? -1 : 1, y ? -1 : 1); }; // تسع نسخ: الأصل وحوله انعكاساته
 function paintIso() {
-  const n = W.map.n, phone = Math.min(screen.width, screen.height) < 600; LAND.S = phone ? 1.05 : 1.35; LAND.tiles = new Map(); LAND.occ = new Map(); buildHeights(W.map); LAND.tex = R.ground.getContext('2d').getImageData(0, 0, R.ground.width, R.ground.height);
+  const n = W.map.n, phone = Math.min(screen.width, screen.height) < 600; LAND.S = phone ? 1.05 : 1.35; LAND.tiles = new Map(); LAND.occ = new Map(); buildHeights(W.map); LAND.tex = groundPix(); landInit();
 }
 // الأرض قطع صغيرة تُصيَّر عند أول ظهور، فلا انتظار في البداية ولا يُعاد رفع لوحة ضخمة عند كل انفجار
 const TS = 448;
 function seenAt(i, j) { const S = LAND.S, N = W.n; for (let b = 0; b <= 6; b++) for (let a = 0; a <= 6; a++) { const [x, y] = UV((i + a / 6) * TS / S, (j + b / 6) * TS / S); if (W.seen[clamp(y / 32 | 0, 0, N - 1) * N + clamp(x / 32 | 0, 0, N - 1)]) return true; } return false; }
-function landTile(i, j) {
-  const k = i + ',' + j; let t = LAND.tiles.get(k); if (t) return t; const S = LAND.S, sz = W.size, w = TS + 2; t = mkc(w, w); const c = t.getContext('2d'); c.setTransform(S, 0, 0, S, 1 - i * TS, 1 - j * TS); c.transform(IA, IB, -IA, IB, 0, 0); c.imageSmoothingQuality = 'high';
-  tiled((x, y, fx, fy) => { c.save(); c.translate(x * sz, y * sz); c.scale(fx, fy); c.drawImage(R.ground, -.5, -.5, sz + 1, sz + 1); c.restore(); }); c.setTransform(1, 0, 0, 1, 0, 0); renderLand(c, i * TS - 1, j * TS - 1, w, w); LAND.tiles.set(k, t); return t;
+const rough = (i, j) => { const n = LAND.n, S = LAND.S; for (let b = 0; b <= 16; b++) for (let a = 0; a <= 16; a++) { const [x, y] = UV((i + a / 16) * TS / S, (j + b / 16) * TS / S), X = Math.floor(x / 32), Y = Math.floor(y / 32); if (LAND.near[flipOf(X, n) | flipOf(Y, n) << 1][foldI(Y, n) * n + foldI(X, n)]) return true; } return false; }; // هل في القطعة صخر أو ماء؟
+function landTile(i, j) { // قطعة قديمة (بعد تدمير جسر) تبقى معروضة حتى تكتمل بديلتها
+  const k = i + ',' + j, old = LAND.tiles.get(k); if (old && !old.stale) return old; if (old && old.next) return old; const S = LAND.S, sz = W.size, w = TS + 2, t = mkc(w, w), c = t.getContext('2d'); c.setTransform(S, 0, 0, S, 1 - i * TS, 1 - j * TS); c.transform(IA, IB, -IA, IB, 0, 0); c.imageSmoothingQuality = 'high';
+  tiled((x, y, fx, fy) => { c.save(); c.translate(x * sz, y * sz); c.scale(fx, fy); c.drawImage(R.ground, -.5, -.5, sz + 1, sz + 1); c.restore(); }); c.setTransform(1, 0, 0, 1, 0, 0); const own = LAND.tiles;
+  if (!rough(i, j)) { own.set(k, t); return t; } if (old) old.next = t; else own.set(k, t); landAsk({ k, U: i * TS - 1, V: j * TS - 1, w, h: w, f: cv => { if (LAND.tiles !== own || own.get(k) !== (old || t)) return; c.drawImage(cv, 0, 0); own.set(k, t); } }); return old || t;
 }
 const eachTile = (u0, v0, u1, v1, f) => { const q = LAND.S / TS; for (let j = Math.floor(v0 * q); j <= Math.floor(v1 * q); j++) for (let i = Math.floor(u0 * q); i <= Math.floor(u1 * q); i++) f(i, j); };
 function drawLand(c, m, vw, vh) {
-  const S = LAND.S, w = (TS + 2) / S; let n = LAND.tiles.size ? 3 : 40; eachTile(m.x, m.y, m.x + vw, m.y + vh, (i, j) => { const k = i + ',' + j; if (!LAND.tiles.has(k)) { if (!seenAt(i, j) || n-- <= 0) return; } c.drawImage(landTile(i, j), (i * TS - 1) / S, (j * TS - 1) / S, w, w); });
-  if (!LAND.ahead) { LAND.ahead = true; bakeSoon(() => { LAND.ahead = false; if (!ISO || !LAND.tiles) return; let d = 0; eachTile(m.x - 300, m.y - 200, m.x + vw + 300, m.y + vh + 200, (i, j) => { if (!d && !LAND.tiles.has(i + ',' + j) && seenAt(i, j)) { d = 1; landTile(i, j); } }); }); }
+  const S = LAND.S, w = (TS + 2) / S; let n = LAND.tiles.size ? 4 : 40; eachTile(m.x, m.y, m.x + vw, m.y + vh, (i, j) => { const k = i + ',' + j; if (!LAND.tiles.has(k)) { if (!seenAt(i, j) || n-- <= 0) return; } c.drawImage(landTile(i, j), (i * TS - 1) / S, (j * TS - 1) / S, w, w); });
+  if (n === 4) { let d = 0; eachTile(m.x - vw * .7, m.y - vh * .7, m.x + vw * 1.7, m.y + vh * 1.7, (i, j) => { if (!d && !LAND.tiles.has(i + ',' + j) && seenAt(i, j)) { d = 1; landTile(i, j); } }); } // ما حول الشاشة يُجهَّز قبل الوصول إليه، قطعة في كل إطار
+  if (LW.w) landPump(); else landSlice(5);
 }
 // جزء صخري يُعاد رسمه فوق ما خلفه
 function occluder(tx, ty) {
   const k = ty * LAND.n + tx; let o = LAND.occ.get(k); if (o !== undefined) return o; const m = LAND.mx[k]; if (m < 8) { LAND.occ.set(k, null); return null; }
-  const S = LAND.S, [u, v] = PV((tx + .5) * 32, (ty + .5) * 32), U0 = Math.floor((u - 23) * S), V0 = Math.floor((v - 12 - m * IK) * S), w = Math.ceil(46 * S) + 1, h = Math.ceil((v + 13) * S) - V0, cv = mkc(w, h), g = cv.getContext('2d', { willReadFrequently: true }); eachTile(U0 / S, V0 / S, (U0 + w) / S, (V0 + h) / S, (i, j) => g.drawImage(landTile(i, j), 1, 1, TS, TS, i * TS - U0, j * TS - V0, TS, TS)); const im = g.getImageData(0, 0, w, h), D = im.data, p = {};
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { hit((U0 + i + .5) / S, (V0 + j + .5) / S, p); if ((p.x / 32 | 0) !== tx || (p.y / 32 | 0) !== ty || p.z < 1.5) D[(j * w + i) * 4 + 3] = 0; }
-  g.putImageData(im, 0, 0); o = { cv, u: U0 / S, v: V0 / S, W: w / S, H: h / S }; LAND.occ.set(k, o); return o;
+  const S = LAND.S, [u, v] = PV((tx + .5) * 32, (ty + .5) * 32), U0 = Math.floor((u - 23) * S), V0 = Math.floor((v - 12 - m * IK) * S), w = Math.ceil(46 * S) + 1, h = Math.ceil((v + 13) * S) - V0;
+  LAND.occ.set(k, null); const O = LAND.occ; landAsk({ k: 'o' + k, U: U0, V: V0, w, h, cell: [tx, ty], f: cv => { if (LAND.occ === O) O.set(k, { cv, u: U0 / S, v: V0 / S, W: w / S, H: h / S }); } }); return null; // يصل بعد لحظة من الخيط الخلفي
 }
 // ---------- الأشجار والمؤن ----------
 const cone = (m, x, y, z, r, h, col, n = 9) => m.lathe(x, y, [[z, r * .9], [z + h * .12, r], [z + h, .3]], col, n, false), blob = (m, x, y, z, r, col, q = 1) => { const s = []; for (let i = 0; i <= 7; i++) { const a = -1.2 + i / 7 * 2.77; s.push([z + Math.sin(a) * r * q, Math.cos(a) * r]); } m.lathe(x, y, s, col, 12); };
@@ -205,8 +234,8 @@ function crates() { const k = 'CR'; let s = CACHE.get(k); if (s) return s; const
 // ---------- الإطار ----------
 { const old = initRender, sb = syncBridges, pg = paintGround, sc = scorch, fx = addFx, cc = clampCam, bl = badgeList, fa = fixAt, mm = makerMark, dm = drawMini;
   paintGround = (map, px) => { if (!ISO || px < 12) return pg(map, px); const t = map.t; map.t = t.map(v => v === T.ROCK || v === T.TREE ? T.GROUND : v); try { return pg(map, px); } finally { map.t = t; } }; // الصخور والأشجار تُرسم مجسمة
-  initRender = () => { old(); if (ISO) { LAND.tr = null; paintIso(); for (let i = 0; i < 6; i++) bakeSoon(() => ISO && treeIso(i)); } };
-  syncBridges = () => { const was = R.brOld.map(q => !!q).join(); sb(); if (!ISO || !LAND.tiles || LAND.n !== W.n || R.brOld.map(q => !!q).join() === was) return; buildHeights(W.map); LAND.occ = new Map(); LAND.tex = R.ground.getContext('2d').getImageData(0, 0, R.ground.width, R.ground.height); for (const b of W.bridges) { const [u, v] = PV(b.x, b.y); eachTile(u - 160, v - 110, u + 160, v + 110, (i, j) => LAND.tiles.delete(i + ',' + j)); } };
+  initRender = () => { old(); if (ISO) { LAND.tr = null; paintIso(); for (let i = 0; i < 6; i++) bakeSoon(() => ISO && treeIso(i)); preVeh(); } };
+  syncBridges = () => { const was = R.brOld.map(q => !!q).join(); sb(); if (!ISO || !LAND.tiles || LAND.n !== W.n || R.brOld.map(q => !!q).join() === was) return; buildHeights(W.map); LAND.tex = groundPix(); landInit(true); const now = R.brOld.map(q => !!q), had = was.split(','); for (const [q, b] of W.bridges.entries()) if (String(now[q]) !== had[q]) { const [u, v] = PV(b.x, b.y); eachTile(u - 160, v - 110, u + 160, v + 110, (i, j) => { const t = LAND.tiles.get(i + ',' + j); if (t) { t.stale = 1; t.next = null; } }); } };
   scorch = (x, y, r) => { if (!ISO) return sc(x, y, r); const S = LAND.S; eachTile(x - r, y - r / 2, x + r, y + r / 2, (i, j) => { const t = LAND.tiles.get(i + ',' + j); if (!t) return; const c = t.getContext('2d'); c.save(); c.setTransform(S, 0, 0, S * .5, x * S - i * TS + 1, y * S - j * TS + 1); const g = c.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, 'rgba(30,26,22,.5)'); g.addColorStop(1, 'rgba(30,26,22,0)'); c.fillStyle = g; c.fillRect(-r, -r, r * 2, r * 2); c.restore(); }); };
   addFx = e => { if (!ISO || e.x === undefined) return fx(e); const [x, y] = PV(e.x, e.y); fx({ ...e, vis: isVis(e.x, e.y), x, y: y - (e.t === 'shot' ? 9 : 0), a: e.a === undefined || e.t === 'die' ? e.a : va(e.a) }); };
   clampCam = () => { if (!ISO) return cc(); const m = R.cam, [x, y] = UV(m.x + R.w / m.z / 2, m.y + R.h / m.z / 2), e = 3 * TILE, [u, v] = PV(clamp(x, e, W.size - e), clamp(y, e, W.size - e)); m.x = u - R.w / m.z / 2; m.y = v - R.h / m.z / 2; };
