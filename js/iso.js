@@ -2,9 +2,9 @@
 // المحاكاة تبقى على شبكتها المربعة، وهذا الملف يغيّر الرسم وتحويل النقر فقط.
 // مستوى العرض: (u, v) = ((x - y)A, (x + y)B - zK). كل ما هو واقف يُرسم في مستوى العرض مباشرة، وكل ما هو على الأرض يُرسم بمصفوفة الأرض.
 const IA = Math.SQRT1_2, IB = IA / 2, IK = Math.sqrt(3) / 2, IL = (() => { const v = [-.46, .46, .76], l = Math.hypot(...v); return v.map(q => q / l); })();
-const PV = (x, y, z = 0) => [(x - y) * IA, (x + y) * IB - z * IK], UV = (u, v, z = 0) => { v = (v + z * IK) * 2; return [(v + u) * IA, (v - u) * IA]; };
+let PV = (x, y, z = 0) => [(x - y) * IA, (x + y) * IB - z * IK], UV = (u, v, z = 0) => { v = (v + z * IK) * 2; return [(v + u) * IA, (v - u) * IA]; };
 const pvo = w => { const [x, y] = PV(w.x, w.y); return { x, y }; }, va = a => { const C = Math.cos(a), S = Math.sin(a); return Math.atan2((C + S) * IB, (C - S) * IA); };
-const onGround = (c, x, y, f) => { c.save(); const [u, v] = PV(x, y); c.translate(u, v); c.transform(IA, IB, -IA, IB, 0, 0); f(c); c.restore(); };
+let onGround = (c, x, y, f) => { c.save(); const [u, v] = PV(x, y); c.translate(u, v); c.transform(IA, IB, -IA, IB, 0, 0); f(c); c.restore(); };
 const flatW = toWorld; toWorld = (sx, sy) => { if (!ISO) return flatW(sx, sy); const [x, y] = UV(R.cam.x + sx / R.cam.z, R.cam.y + sy / R.cam.z); return { x, y }; };
 const STASH = { true: [new Map(), new Map()], false: [CACHE, FRAMES] };
 function isoMode(on) { if (on === ISO) return; STASH[ISO] = [CACHE, FRAMES]; ISO = on; [CACHE, FRAMES] = STASH[on]; }
@@ -245,7 +245,7 @@ function crates() { const k = 'CR'; let s = CACHE.get(k); if (s) return s; const
   drawMini = cv => { if (!ISO) return dm(cv); const c = cv.getContext('2d'), S = cv.width, z = R.cam, id = [z.x, z.y, z.z]; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#10181c'; c.fillRect(0, 0, S, S); const k = IA; c.setTransform(k * IA, k * IA, -k * IA, k * IA, S / 2, 0); tiled((x, y, fx, fy) => { if (fx > 0 && fy > 0) return; c.save(); c.translate(x * S, y * S); c.scale(fx, fy); c.drawImage(R.mini, 0, 0, S, S); c.drawImage(R.fog, 0, 0, S, S); c.fillStyle = 'rgba(13,20,24,.55)'; c.fillRect(-1, -1, S + 2, S + 2); c.restore(); }); z.z = 1e9; z.x = z.y = -1e6; dm(cv); [z.x, z.y, z.z] = id; const q = S / W.size; c.strokeStyle = '#fff'; c.lineWidth = 2.6; c.beginPath(); for (const [x, y] of [[0, 0], [R.w, 0], [R.w, R.h], [0, R.h]]) { const p = toWorld(x, y); c.lineTo(p.x * q, p.y * q); } c.closePath(); c.stroke(); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2; c.strokeRect(1, 1, S - 2, S - 2); c.setTransform(1, 0, 0, 1, 0, 0); };
 }
 const miniIso = (X, Y) => { const u = (X - .5) / IA, v = Y / IA; return { x: clamp((v + u) * IA, 0, 1) * W.size, y: clamp((v - u) * IA, 0, 1) * W.size }; };
-const inBox = (u, x0, y0, x1, y1) => { const [a, b] = PV(u.x, u.y), z = R.cam.z, X = (a - R.cam.x) * z, Y = (b - liftOf(u) - 8 - R.cam.y) * z; return X > x0 - 8 && Y > y0 - 8 && X < x1 + 8 && Y < y1 + 8; };
+let inBox = (u, x0, y0, x1, y1) => { const [a, b] = PV(u.x, u.y), z = R.cam.z, X = (a - R.cam.x) * z, Y = (b - liftOf(u) - 8 - R.cam.y) * z; return X > x0 - 8 && Y > y0 - 8 && X < x1 + 8 && Y < y1 + 8; };
 function pickIso(w, mineOnly) {
   const p = pvo(w); let best = null, bd = 1e9; for (const u of G.units) { if (u.hp <= 0 || u.o === ME && (UNITS[u.k].cargo || UNITS[u.k].deck || u.para > 0) || (u.o !== ME && (mineOnly || u.dn >= 1 || !seenU(u)))) continue; const [a, b] = PV(u.x, u.y), inf = UNITS[u.k].cat === 'inf', d = Math.hypot(a - p.x, (b - liftOf(u) * (UNITS[u.k].cat === 'air' && !FLY[u.k] && !UNITS[u.k].haul ? 1.7 : 1) - (inf ? 11 : 7) - p.y) * 1.15); if (d < Math.min(UNITS[u.k].r, 34) + (inf ? 13 : 9) / R.cam.z && d < bd) { bd = d; best = u; } } if (best) return best;
   let f = null; for (const b of G.blds) { if (!(b.o === ME || known(ME, b) && !mineOnly)) continue; const H = b.done < 1 ? 10 : isoTop(b) * .62; for (let z = 0; z <= H; z += 6) { const [x, y] = UV(p.x, p.y, z); if (x >= b.tx * TILE && y >= b.ty * TILE && x <= (b.tx + b.w) * TILE && y <= (b.ty + b.h) * TILE) { if (!f || b.x + b.y > f.x + f.y) f = b; break; } } } return f;

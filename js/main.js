@@ -105,18 +105,18 @@ function toast(t, col) { const d = document.createElement('div'); d.textContent 
 function begin(save, net) { // net: معركة مع أصدقاء { opt, me }
   if (!net && Net.play) Net.leave(); ME = net ? net.me : 0;
   if (save) { try { loadGame(save); } catch { if (net) return Net.fail('تعذر فتح المعركة.'); store.set('save', null); paintMenu(); return; } } else newGame(net ? net.opt : { ...opt, map: opt.map === 'rnd' ? 'rnd:' + opt.seed : opt.map, foeFac: [0, 1, 2].map(foeOf) });
-  document.body.className = G.players[ME].fac; $('menu').hidden = true; $('game').hidden = false; R.cv = $('cv'); R.c = R.cv.getContext('2d'); isoMode(store.get('iso') !== 0); initRender(); resize();
+  document.body.className = G.players[ME].fac; $('menu').hidden = true; $('game').hidden = false; R.cv = $('cv'); R.c = R.cv.getContext('2d'); isoMode(true); GL3.on(store.get('view') !== 'iso' && store.get('view') !== 'flat') || isoMode(store.get('view') !== 'flat'); resize(); initRender(); resize();
   Object.assign(ui, { sel: [], box: null, place: null, mode: null, tab: 'bld' }); groups = {}; paused = false; speed = 1; acc = 0; $('veil').hidden = true; $('bReport').hidden = true; dress($('game'), G.players[ME].fac); $('bSpeed').textContent = '×1'; $('bSpeed').hidden = !!net; $('bPause').textContent = net ? 'القائمة' : 'إيقاف';
   R.cam.z = clamp(store.get('zoom') || (R.w < 760 ? 1.05 : 1.45), .45, 2.6); home(); buildTabs(); refresh(true); running = true; last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); R.cv.focus({ preventScroll: true });
   if (!save) toast('ابدأ بمحطة طاقة لتظهر بقية المباني، ثم اسحب مربعًا حول جنودك وانقر حيث تريدهم', G.players[ME].col);
 }
-function quit() { running = false; isoMode(false); if (Net.play) Net.leave(); ME = 0; $('game').hidden = true; $('menu').hidden = false; paintMenu(); hero(); }
+function quit() { running = false; GL3.on(false); isoMode(false); if (Net.play) Net.leave(); ME = 0; $('game').hidden = true; $('menu').hidden = false; paintMenu(); hero(); }
 function home() { const b = homeOf(ME) || G.units.find(u => u.o === ME && u.hp > 0); if (b) look(b.x, b.y); }
-function look(x, y) { if (ISO) [x, y] = PV(x, y); R.cam.x = x - R.w / R.cam.z / 2; R.cam.y = y - R.h / R.cam.z / 2; clampCam(); }
+function look(x, y) { if (G3) return GL3.look3(x, y); if (ISO) [x, y] = PV(x, y); R.cam.x = x - R.w / R.cam.z / 2; R.cam.y = y - R.h / R.cam.z / 2; clampCam(); }
 function loop(t) {
   if (!running) return; raf = requestAnimationFrame(loop); const dt = Math.min(.1, (t - last) / 1000); last = t;
   let al = 0; if (Net.play) { al = Net.advance(dt); netBar(); } else if (!paused && !G.over) { acc += dt * speed; let n = 0; while (acc >= DT && n++ < 8) { step(); events(); acc -= DT; } if (n >= 8) acc = 0; }
-  const v = 620 * dt / R.cam.z, has = (...k) => k.some(q => keys.has(q)); let dx = 0, dy = 0; if (has('ArrowLeft')) dx--; if (has('ArrowRight')) dx++; if (has('ArrowUp')) dy--; if (has('ArrowDown')) dy++; if (edge && !paused) { dx += edge[0]; dy += edge[1]; } if (dx || dy) { R.cam.x += dx * v; R.cam.y += dy * v; clampCam(); }
+  const v = 620 * dt / R.cam.z, has = (...k) => k.some(q => keys.has(q)); let dx = 0, dy = 0; if (has('ArrowLeft')) dx--; if (has('ArrowRight')) dx++; if (has('ArrowUp')) dy--; if (has('ArrowDown')) dy++; if (edge && !paused) { dx += edge[0]; dy += edge[1]; } if (G3 && has('KeyQ', 'KeyW')) GL3.spin3((has('KeyQ') ? 1 : -1) * dt * 1.5); if (dx || dy) { R.cam.x += dx * v; R.cam.y += dy * v; clampCam(); }
   ui.sel = ui.sel.filter(id => get(id)); frame(paused && !Net.play ? 0 : dt, Net.play ? al : clamp(acc / DT, 0, 1), ui);
   if ((uiT -= dt) <= 0) { uiT = .15; refresh(); drawMini($('mini')); }
   if ((saveT -= dt) <= 0) { saveT = 15; if (!G.over && !Net.play) store.set('save', saveGame()); }
@@ -290,15 +290,15 @@ cv.onpointerdown = e => {
   if (ptr.size === 2) { const [a, b] = [...ptr.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: R.cam.z }; ui.box = null; down = null; return; }
   const w = toWorld(p.x, p.y), touch = e.pointerType !== 'mouse';
   if (e.button === 2) { if (ui.place) { ui.place = null; refresh(true); } else if (ui.mode) { ui.mode = null; ui.dropW = null; } else ui.sel = []; refresh(true); return; }
-  if (e.button === 1) { down = { pan: true, x: p.x, y: p.y }; return; }
+  if (e.button === 1) { down = { pan: true, spin: G3 && (e.shiftKey || e.altKey), x: p.x, y: p.y }; return; }
   if (e.button === 0) down = { x: p.x, y: p.y, touch, pan: touch && !touchBox, moved: false, add: e.shiftKey };
 };
 cv.onpointermove = e => {
   const p = pos(e), old = ptr.get(e.pointerId); if (old) ptr.set(e.pointerId, p);
   if (e.pointerType === 'mouse') { const m = 14, dx = p.x < m ? -1 : p.x > R.w - m ? 1 : 0, dy = p.y < m ? -1 : 0; edge = dx || dy ? [dx, dy] : null; }
-  if (pinch && ptr.size === 2) { const [a, b] = [...ptr.values()]; zoom(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2); return; }
+  if (pinch && ptr.size === 2) { const [a, b] = [...ptr.values()]; if (G3) { const d = Math.hypot(a.x - b.x, a.y - b.y), g = Math.atan2(b.y - a.y, b.x - a.x), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; GL3.zoom3(d / pinch.d, mx, my); if (pinch.g !== undefined) { const q = g - pinch.g; GL3.spin3(-Math.atan2(Math.sin(q), Math.cos(q))); R.cam.x -= mx - pinch.mx; R.cam.y -= my - pinch.my; clampCam(); } Object.assign(pinch, { d, g, mx, my }); return; } zoom(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2); return; }
   if (e.pointerType === 'mouse') { mouse = p; hoverAt(); } aim(toWorld(p.x, p.y)); if (!down) return; if (Math.hypot(p.x - down.x, p.y - down.y) > (down.touch ? 9 : 5)) down.moved = true;
-  if (down.pan) { if (old && (down.moved || !down.touch)) { R.cam.x -= (p.x - old.x) / R.cam.z; R.cam.y -= (p.y - old.y) / R.cam.z; clampCam(); } } else if (down.moved && !ui.place) ui.box = { x0: down.x, y0: down.y, x1: p.x, y1: p.y };
+  if (down.spin) { if (old) GL3.spin3((p.x - old.x) * .006, (p.y - old.y) * .004); return; } if (down.pan) { if (old && (down.moved || !down.touch)) { R.cam.x -= (p.x - old.x) / R.cam.z; R.cam.y -= (p.y - old.y) / R.cam.z; clampCam(); } } else if (down.moved && !ui.place) ui.box = { x0: down.x, y0: down.y, x1: p.x, y1: p.y };
 };
 cv.onpointerup = cv.onpointercancel = e => {
   ptr.delete(e.pointerId); if (pinch) { if (ptr.size < 2) pinch = null; down = null; return; } const d = down, p = pos(e); down = null; if (!d || e.button === 2 || e.type === 'pointercancel') { ui.box = null; return; } const w = toWorld(p.x, p.y);
@@ -311,13 +311,13 @@ cv.onpointerup = cv.onpointercancel = e => {
   select(w, d.add);
 };
 cv.onpointerleave = () => { edge = null; mouse = null; ui.hover = 0; ui.aimW = null; }; cv.oncontextmenu = e => e.preventDefault();
-function zoom(z, sx, sy) { let w = toWorld(sx, sy); if (ISO) w = pvo(w); R.cam.z = clamp(z, .45, 2.6); store.set('zoom', R.cam.z); R.cam.x = w.x - sx / R.cam.z; R.cam.y = w.y - sy / R.cam.z; clampCam(); }
+function zoom(z, sx, sy) { if (G3) return GL3.zoom3(z, sx, sy); let w = toWorld(sx, sy); if (ISO) w = pvo(w); R.cam.z = clamp(z, .45, 2.6); store.set('zoom', R.cam.z); R.cam.x = w.x - sx / R.cam.z; R.cam.y = w.y - sy / R.cam.z; clampCam(); }
 cv.addEventListener('wheel', e => { e.preventDefault(); const p = pos(e); zoom(R.cam.z * Math.exp(-e.deltaY * .0014), p.x, p.y); }, { passive: false });
 const mini = $('mini'), mAt = e => { const b = mini.getBoundingClientRect(); const X = (e.clientX - b.left) / b.width, Y = (e.clientY - b.top) / b.height; return ISO ? miniIso(X, Y) : { x: X * W.size, y: Y * W.size }; };
 mini.onpointerdown = e => { e.preventDefault(); const w = mAt(e); if (e.button === 2) return command(w, 'amove'); if (ui.mode) return command(w, ui.mode); mini.setPointerCapture(e.pointerId); look(w.x, w.y); }; mini.onpointermove = e => { if (e.buttons & 1 && !ui.mode) { const w = mAt(e); look(w.x, w.y); } }; mini.oncontextmenu = e => e.preventDefault();
 addEventListener('keydown', e => {
   if (!running || e.altKey) return; const c = e.code; if (c === 'KeyP' || c === 'Escape' && (paused || !ui.place && !ui.mode && !ui.sel.length)) { pause(!paused); return; } if (paused || G.over) return;
-  if (c.startsWith('Arrow')) { keys.add(c); e.preventDefault(); return; } const n = c.startsWith('Digit') ? c[5] : null;
+  if (G3 && (c === 'KeyQ' || c === 'KeyW')) { keys.add(c); return; } if (c.startsWith('Arrow')) { keys.add(c); e.preventDefault(); return; } const n = c.startsWith('Digit') ? c[5] : null;
   if (n) { e.preventDefault(); if (e.ctrlKey || e.metaKey) { groups[n] = ui.sel.filter(i => !isB(get(i))); toast(`حُفظت المجموعة ${n}`); } else if (groups[n]?.some(get)) { const g = groups[n].filter(get); if (ui.sel.join() === g.join()) { const u = get(g[0]); look(u.x, u.y); } ui.sel = g; snd('click'); refresh(true); } return; }
   if (e.ctrlKey || e.metaKey) return; if (c === 'KeyA') cmd('amove'); else if (c === 'Equal' || c === 'NumpadAdd') zoomBy(1.2); else if (c === 'Minus' || c === 'NumpadSubtract') zoomBy(1 / 1.2); else if (c === 'KeyV') swapView(); else if (c === 'KeyT') dial(); else if (c === 'KeyU') { for (const u of ui.sel.map(get)) if (u && UNITS[u.k]) { if (UNITS[u.k].ice) { iceMode(); break; } if (UNITS[u.k].deploy || UNITS[u.k].fakes) tryDeploy(u); else if (u.in && u.in.length) unload(u); } else if (u && u.in && u.in.length) unload(u); refresh(true); } else if (c === 'KeyX') cmd('sell'); else if (c === 'KeyF') cmd('fix'); else if (c === 'KeyR') cmd('move'); else if (c === 'KeyD') cmd('dig'); else if (c === 'KeyS') cmd('stop'); else if (c === 'KeyE') cmd('army'); else if (c === 'KeyG') setRally(); else if (c === 'Escape') cmd('clear'); else if (c === 'Space' && !e.target.closest('button')) { e.preventDefault(); home(); }
 });
@@ -325,7 +325,7 @@ addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', ()
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Net.sigs) Net.sigs.kick(); if (document.hidden && running && !paused && !G.over && !Net.play) pause(true); });
 const cvRO = new ResizeObserver(() => { if (running) { resize(); clampCam(); } }); cvRO.observe(cv);
 const zoomBy = f => { zoom(R.cam.z * f, R.w / 2, R.h / 2); }; $('bIn').onclick = () => zoomBy(1.2); $('bOut').onclick = () => zoomBy(1 / 1.2);
-const swapView = () => { const w = toWorld(R.w / 2, R.h / 2); isoMode(!ISO); store.set('iso', ISO ? 1 : 0); initRender(); look(w.x, w.y); hoverAt(); snd('click'); }; $('bView').onclick = swapView; $('bPause').onclick = () => pause(true); $('bReport').onclick = () => { $('bReport').hidden = true; $('veil').hidden = false; }; $('bSpeed').onclick = () => { speed = { 1: 1.5, 1.5: 2, 2: 1 }[speed]; $('bSpeed').textContent = '×' + speed; };
+const swapView = () => { const w = toWorld(R.w / 2, R.h / 2), to = G3 ? 'iso' : ISO ? 'flat' : '3d'; GL3.on(false); isoMode(to !== 'flat'); if (to === '3d') GL3.on(true); store.set('view', to); if (!G3) R.cam.z = R.w < 760 ? 1.05 : 1.45; initRender(); look(w.x, w.y); hoverAt(); snd('click'); }; $('bView').onclick = swapView; $('bRl').onclick = () => GL3.spin3(.5); $('bRr').onclick = () => GL3.spin3(-.5); $('bPause').onclick = () => pause(true); $('bReport').onclick = () => { $('bReport').hidden = true; $('veil').hidden = false; }; $('bSpeed').onclick = () => { speed = { 1: 1.5, 1.5: 2, 2: 1 }[speed]; $('bSpeed').textContent = '×' + speed; };
 { const v = store.get('sound'); Snd.mode = v === false ? 0 : typeof v === 'number' ? v : 2; } // القيم القديمة true/false ما زالت مقبولة
 const paintSound = () => { $('bSound').textContent = ['صامت', 'بلا كلام', 'الصوت يعمل'][Snd.mode]; }; $('bSound').onclick = () => { Snd.mode = (Snd.mode + 2) % 3; store.set('sound', Snd.mode); paintSound(); if (Snd.mode) wake(); if (Snd.mode < 2) try { speechSynthesis.cancel(); } catch {} }; paintSound();
 $('dial').onclick = dial;
