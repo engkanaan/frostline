@@ -240,7 +240,7 @@ h2{font-size:17px;font-weight:700;margin-bottom:8px}
 .side #cmd button.on{border-image-source:var(--s-btnon);color:#0b1216;background:none}.side #cmd button.on .gl{color:#0b1216}
 .side #build{order:2;flex:1;min-height:0;gap:6px}
 .side #tabs{gap:3px;border-bottom:2px solid var(--k-rim2)}
-.side #tabs button{flex:1;flex-direction:column;gap:1px;padding:5px 0 3px;font-size:13px;line-height:1.25;border-radius:0;background:#0a1114b3;clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 9px,100% 100%,0 100%,0 9px)}
+.side #tabs button{flex:1 1 auto;min-width:0;flex-direction:column;gap:1px;padding:5px 0 3px;font-size:12.5px;line-height:1.25;border-radius:0;background:#0a1114b3;clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 9px,100% 100%,0 100%,0 9px)}
 .side #tabs .gl{font-size:23px}
 .side #tabs button[aria-selected=true]{background:linear-gradient(var(--fac),color-mix(in srgb,var(--fac) 62%,#000))}
 .side #cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:min-content;gap:6px;overflow:hidden auto;padding:0 0 4px;flex:1;scrollbar-width:thin;scrollbar-color:var(--k-rim2) #0a1114}

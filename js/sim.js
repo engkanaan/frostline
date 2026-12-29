@@ -143,7 +143,7 @@ const timeOf = (p, k) => (BLDS[k] || UNITS[k]).time || Math.max(1, costOf(p, k) 
 const makersOf = (o, k) => G.blds.filter(b => b.o === o && b.k === k && b.done >= 1), makerOf = (o, k) => { const L = makersOf(o, k); return L.find(b => b.pri) || L[L.length - 1]; };
 const costOf = (p, k) => Math.round((UNITS[k] ? UNITS[k].cost * (UNITS[k].flat ? 1 : FACTIONS[p.fac][(UNITS[k].tab || UNITS[k].cat) + 'Cost'] || 1) : BLDS[k].cost) / 5) * 5;
 const hasB = (o, k) => G.blds.some(b => b.o === o && b.k === k && b.done >= 1);
-const lockOf = (o, k) => { const d = UNITS[k] || BLDS[k]; if (d.fac && d.fac !== G.players[o].fac) return 'hq'; return [d.need, ...techOf(d)].find(t => t && !hasB(o, t)) || null; };
+const lockOf = (o, k) => { const d = UNITS[k] || BLDS[k]; if (d.fac && d.fac !== G.players[o].fac) return 'hq'; if (BLDS[k] && k !== 'power' && !G.players[o].lit) return 'power'; return [d.need, ...techOf(d)].find(t => t && !hasB(o, t)) || null; };
 
 function addUnit(o, k, x, y) {
   const p = G.players[o], hp = Math.round(UNITS[k].hp * FACTIONS[p.fac][UNITS[k].cat === 'inf' ? 'infHp' : UNITS[k].tab ? 'tnkHp' : 'hp']), a = atanD(W.size / 2 - y, W.size / 2 - x);
@@ -168,8 +168,11 @@ function canPlace(o, k, tx, ty, margin) {
   if (G.points.some(p => hyp(p.x + .5 - cx, p.y + .5 - cy) < 2.4)) return false;
   return G.blds.some(b => b.o === o && b.k !== 'house' && (b.k !== 'oil' || TAKE.near.includes(k)) && b.done >= 1 && Math.max(Math.abs(b.x / TILE - cx) - b.w / 2 - d.w / 2, Math.abs(b.y / TILE - cy) - b.h / 2 - d.h / 2) <= 5);
 }
-const building = o => G.blds.filter(b => b.o === o && b.done < 1).length;
-const noPlace = (o, k, tx, ty) => lockOf(o, k) ? 'lock' : building(o) >= 2 ? 'busy' : G.players[o].money < BLDS[k].cost ? 'money' : canPlace(o, k, tx, ty) ? '' : 'place';
+// مبنيان معًا، ودفاعان معًا، وكل نوع في قائمته
+const building = (o, def) => G.blds.filter(b => b.o === o && b.done < 1 && (def === undefined || !!BLDS[b.k].def === !!def)).length;
+// إنتاج المحطة يتبع سلامتها
+const supOf = b => (BLDS[b.k].sup || 0) * (b.k === 'power' ? Math.round(clamp(b.hp / b.max, 0, 1) * 20) / 20 : 1);
+const noPlace = (o, k, tx, ty) => lockOf(o, k) ? 'lock' : building(o, BLDS[k].def) >= 2 ? BLDS[k].def ? 'busydef' : 'busy' : G.players[o].money < BLDS[k].cost ? 'money' : canPlace(o, k, tx, ty) ? '' : 'place';
 function placeBld(o, k, tx, ty) {
   const p = G.players[o];
   const no = noPlace(o, k, tx, ty); if (no) return no;
@@ -485,7 +488,7 @@ function ward(p) {
   if (deflects[p.w]) for (const u of W.fans) if (!p.fan && u.hp > 0 && foe(p.o, u.o) && hyp(p.x - u.x, p.y - u.y) < 3.2 * TILE) { p.fan = u.id; if (rnd() < deflects[p.w]) { p.id = 0; p.tx = p.x + (rnd() - .5) * 260; p.ty = p.y + (rnd() - .5) * 260; p.sx = p.x; p.sy = p.y; W.ev.push({ t: 'deflect', x: p.x, y: p.y }); } }
   if (p.w === 'swarm') {
     if (p.id && !get(p.id)) { p.id = 0; let b = 5 * TILE; near(p.x, p.y, b, v => { const g = hyp(v.x - p.x, v.y - p.y); if (g < b && foe(p.o, v.o) && !(v.dn >= 1)) { b = g; p.id = v.id; } }); }
-    p.n = (p.n || 0) + 1; if (p.n % 8 === 0) { let s = null; near(p.x, p.y, 6 * TILE, v => { if (!s && foe(p.o, v.o) && UNITS[v.k].dmg && !(v.ice > G.time) && !UNITS[v.k].plane && DMG[UNITS[v.k].w].air >= .6 && UNITS[v.k].w !== 'swarm') s = v; }); if (!s) s = G.blds.find(b => (b.k === 'sam' || b.k === 'tower') && b.done >= 1 && foe(p.o, b.o) && !(G.players[b.o].low && b.k === 'sam') && !(b.ice > G.time) && hyp(b.x - p.x, b.y - p.y) < 7 * TILE); if (s && rnd() < (s.k === 'tower' ? .12 : .3)) { W.ev.push({ t: 'zap', x: p.x, y: p.y, sx: s.x, sy: s.y }); return true; } }
+    p.n = (p.n || 0) + 1; if (p.n % 8 === 0) { let s = null; near(p.x, p.y, 6 * TILE, v => { if (!s && foe(p.o, v.o) && UNITS[v.k].dmg && !(v.ice > G.time) && !UNITS[v.k].plane && DMG[UNITS[v.k].w].air >= .6 && UNITS[v.k].w !== 'swarm') s = v; }); if (!s) s = G.blds.find(b => (b.k === 'sam' || b.k === 'tower') && b.done >= 1 && foe(p.o, b.o) && !G.players[b.o].low && !(b.ice > G.time) && hyp(b.x - p.x, b.y - p.y) < 7 * TILE); if (s && rnd() < (s.k === 'tower' ? .12 : .3)) { W.ev.push({ t: 'zap', x: p.x, y: p.y, sx: s.x, sy: s.y }); return true; } }
   } return false;
 }
 // السراب: دبابات وهمية تطلق بلا ضرر وتختفي بعد مدة
@@ -635,8 +638,8 @@ function stepBld(b) {
   mend(b);
   if (!d.dmg) return;
   if (b.chill && G.time - b.chAt > 1) b.chill = Math.max(0, b.chill - DT * .16); if (b.ice > G.time) { b.tg = 0; return; }
-  elite(b); if (p.low && b.k === 'sam') { b.tg = 0; return; }
-  b.cd -= DT * (p.low ? POWER.tower : 1) * (1 - (b.chill || 0) * .5); let t = b.tg && get(b.tg); const R = rangeOf(b);
+  elite(b); if (p.low) { b.tg = 0; return; } // بلا طاقة كافية لا يعمل أي دفاع ثابت
+  b.cd -= DT * (1 - (b.chill || 0) * .5); let t = b.tg && get(b.tg); const R = rangeOf(b);
   if (!t || t.hp <= 0 || t.dn >= 1 || gap(b, t) > R) { b.tg = (G.tick + b.id) % 6 === 0 ? acquire(b, R) : 0; t = b.tg && get(b.tg); }
   if (t) { const a = atanD(t.y - b.y, t.x - b.x); b.t = turn(b.t, a, .25); if (b.cd <= 0 && Math.abs(turn(b.t, a, .01) - b.t) < .02) fire(b, t, d); }
 }
@@ -738,7 +741,7 @@ function points(dt) {
 function economy() {
   for (const p of G.players) {
     if (!p.alive) { p.rate = 0; continue; }
-    let r = 0, c = 0, dep = 0, sup = p.bonus || 0, use = 0; for (const b of G.blds) if (b.o === p.i && b.done >= 1) { sup += BLDS[b.k].sup || 0; use += BLDS[b.k].use || 0; if (b.k === 'hq') { r += INCOME.hq; c += CAP.base; } if (b.k === 'fob') { r += INCOME.fob; c += 10; } if (b.k === 'oil') r += INCOME.oil; if (b.k === 'depot') { c += CAP.depot; if (++dep <= 4) r += INCOME.depot; } }
+    let r = 0, c = 0, dep = 0, sup = p.bonus || 0, use = 0; for (const b of G.blds) if (b.o === p.i && b.done >= 1) { sup += supOf(b); if (b.k === 'power') p.lit = 1; use += BLDS[b.k].use || 0; if (b.k === 'hq') { r += INCOME.hq; c += CAP.base; } if (b.k === 'fob') { r += INCOME.fob; c += 10; } if (b.k === 'oil') r += INCOME.oil; if (b.k === 'depot') { c += CAP.depot; if (++dep <= 4) r += INCOME.depot; } }
     for (const q of G.points) if (q.o === p.i) r += INCOME.point;
     { const n = k => G.blds.filter(b => b.o === p.i && b.k === k && b.done >= 1).length, r1 = n('radar'), f1 = n('airfield'); p.dropT = p.fac === 'us' && r1 && f1 ? Math.max(DROP.min, DROP.base - DROP.radar * (r1 - 1) - DROP.field * (f1 - 1)) : p.fac === 'su' && r1 && n('lab') ? Math.max(STORM.min, STORM.base - STORM.radar * (r1 - 1) - STORM.lab * (n('lab') - 1)) : 0; }
     const was = p.low; p.sup = sup; p.use = use; p.low = use > sup; if (was !== undefined && was !== p.low) W.ev.push({ t: 'power', o: p.i, low: p.low });
@@ -785,12 +788,12 @@ function updateFog() {
 
 // ---------- الذكاء الاصطناعي ----------
 const PLAN = [ // الطاقة تُبنى تلقائيًا حين يحتاجها المبنى التالي
-  ['barracks', 1], ['smelter', 1], ['depot', 1], ['factory', 1], ['tower', 1], ['depot', 2], ['radar', 1], ['sam', 1], ['tower', 2], ['lab', 1], ['airfield', 1], ['helipad', 1], ['smelter', 2], ['expand', 1], ['depot', 3], ['factory', 2], ['sam', 3], ['tower', 4], ['barracks', 2], ['depot', 4], ['tower', 6]];
+  ['power', 1], ['barracks', 1], ['smelter', 1], ['depot', 1], ['factory', 1], ['tower', 1], ['depot', 2], ['radar', 1], ['sam', 1], ['tower', 2], ['lab', 1], ['airfield', 1], ['helipad', 1], ['smelter', 2], ['expand', 1], ['depot', 3], ['factory', 2], ['sam', 3], ['tower', 4], ['barracks', 2], ['depot', 4], ['tower', 6]];
 const lvl = p => LEVELS[p.lv || G.opt.level] || LEVELS.normal, eco = p => p.ai ? lvl(p).eco || 1 : 1;
 function aiThink(p) {
   const L = lvl(p), M = p.mind, own = G.blds.filter(b => b.o === p.i), us = G.units.filter(u => u.o === p.i && u.hp > 0 && !u.fake), hq = baseOf(p.i); if (!hq) return;
   const cnt = k => own.filter(b => b.k === k).length;
-  for (const b of own) if (b.done >= 1 && b.hp < b.max * .7 && p.money > 200) b.rep = true;
+  for (const b of own) if (b.done >= 1 && b.hp < b.max * (b.k === 'power' ? .92 : .7) && p.money > 200) b.rep = true;
   let next = PLAN.find(([k, n]) => cnt(k) < n && !lockOf(p.i, k)), saving = 0;
   const sup = own.reduce((s, b) => s + (BLDS[b.k].sup || 0), p.bonus || 0), use = own.reduce((s, b) => s + (BLDS[b.k].use || 0), next ? BLDS[next[0]].use || 0 : 0); if (use > sup) next = ['power', 1];
   if (next && building(p.i) < 1) { const c = BLDS[next[0]].cost; if (p.money >= c) aiPlace(p, next[0], hq); else if (us.length >= 5) saving = c * .6; }
