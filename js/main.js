@@ -50,7 +50,7 @@ function paintMenu() {
   for (const k in SEG) [...$(k).children].forEach((b, i) => b.setAttribute('aria-checked', SEG[k][i][0] === opt[k]));
   $('modeNote').textContent = opt.mode === 'long' ? 'لا تنتهي حتى يسقط آخر مبنى وآخر مقاتل. من يخسر مقره يكمل بما بقي له.' : 'يخسر من يسقط مقره وكل قاعدة أسسها.';
   $('room').dataset.k = ''; if (Net.host) Net.setCfg(roomCfg()); if (Net.state === 'lobby') Net.fac0 !== opt.fac && Net.setFac(Net.fac0 = opt.fac); paintRoom();
-  $('ally').parentNode.style.opacity = opt.foes === 1 ? .45 : 1; $('resume').hidden = !store.get('save') || Net.state !== 'off'; store.set('opt', opt);
+  $('ally').parentNode.style.opacity = opt.foes === 1 ? .45 : 1; $('resume').hidden = store.get('save')?.v !== 2 || Net.state !== 'off'; store.set('opt', opt);
 }
 // ---------- غرفة الأصدقاء ----------
 const inClaude = !!window.claude, web = location.protocol.startsWith('http'); let roomNote = ''; const esc = t => String(t).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);

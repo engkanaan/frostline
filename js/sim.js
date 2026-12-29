@@ -131,7 +131,7 @@ function reachCell(u, cx, cy) {
   v = v || [sx, sy]; if (W.near.size > 4000) W.near.clear(); W.near.set(key, v); return v;
 }
 const sameLand = (a, b) => { const C = compOf(W.block), f = e => { const [x, y] = nearestFree(e.x / TILE | 0, isB(e) ? e.ty + e.h : e.y / TILE | 0); return C[y * W.n + x]; }; return f(a) === f(b); };
-function saveGame() { const o = { v: 1, g: JSON.parse(JSON.stringify(G)) }; if (G.opt.seats) o.fog = W.fog.map(f => f ? f.seen.join('') : ''); else o.seen = W.seen.join(''); return o; }
+function saveGame() { const o = { v: 2, g: JSON.parse(JSON.stringify(G)) }; if (G.opt.seats) o.fog = W.fog.map(f => f ? f.seen.join('') : ''); else o.seen = W.seen.join(''); return o; }
 function loadGame(s) {
   G = s.g; const map = buildMap(G.opt.map, G.opt.size), old = !G.gold; map.points = G.points;
   if (old) { G.gold = map.gold; G.trench = []; for (const p of G.players) { p.gavg = 0; p.stats.mined = 0; } } // معركة محفوظة قبل إضافة المعادن
