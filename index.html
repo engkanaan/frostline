@@ -6,7 +6,7 @@
 <meta name="claude:search" content="Frostline (خط الصقيع), an original Arabic real-time strategy game set in an alternate cold war. The player leads the Americans or the Soviets, picks one of eight maps or a generated one and one to three computer opponents, mines gold, gems and diamonds, builds a powered base of 3D-modelled buildings, garrisons houses, digs trenches, and commands infantry, tanks, artillery, aircraft, paratroopers and bomber airships from above. Bridges can be blown up and repaired, neutral oil stations captured, and new random maps generated. A development chart shows both armies before play. Red and blue poster menu with a dark command console. Also: RTS, base building war game, لعبة استراتيجية.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Lalezar&display=swap">
-<link rel="stylesheet" href="style.css?v=122902">
+<link rel="stylesheet" href="style.css?v=122903">
 </head>
 <body>
 <main id="menu">
@@ -22,6 +22,7 @@
     <div class="grp solo"><h2>عدد الخصوم</h2><div class="seg" id="foes"></div></div>
     <div class="grp wide solo"><h2>من هم الخصوم؟</h2><div id="foeFac"></div></div>
     <div class="grp solo"><h2>العلاقة بينهم</h2><div class="seg" id="ally"></div></div>
+    <div class="grp"><h2>نهاية المعركة</h2><div class="seg" id="mode"></div><p id="modeNote"></p></div>
     <div class="grp"><h2>الصعوبة</h2><div class="seg" id="level"></div></div>
     <div class="grp"><h2>موارد البداية</h2><div class="seg" id="funds"></div></div>
     <div class="grp wide" id="friends"><h2>العب مع أصدقائك</h2><div id="room"></div></div>
@@ -35,7 +36,8 @@
   </section>
   <section id="how">
     <h2>كيف تنتصر</h2>
-    <p>دمّر مقر القيادة لكل خصم وقواعده المتقدمة، واحمِ مقرك. تستطيع تأسيس قاعدة ثانية بمركبة قيادة من ورشة التوسّع. ابدأ بمحطة طاقة لتظهر بقية المباني، واحمها، فإنتاجها ينخفض كلما تضررت، وعند العجز تتوقف الأبراج والمضادات ويبطؤ البناء والإنتاج. ابنِ مصهرًا لتجمع عرباته الذهب، ثم وجّهها إلى الجواهر فهي بضعف قيمته، وإلى الألماس فهو بثلاثة أضعافها. للأمريكيين مظليون ينزلون في أي مكان، وللسوفييت منطاد قصف ثقيل. ضع مهندسًا في عربة خفيفة ليُصلح مركباتك أثناء المعركة. احتل نقاط الإمداد لدخل ثابت، وأدخل المشاة البيوت ليقاتلوا محميين. شغّل محطات النفط بمهندس، وبعضها على جزر تصلها بمروحية النقل. كل وحدة تدمّر ما يكفي من العدو تترقى حتى ثلاث نجوم، وعندها يتعافى الجنود وتُصلح الدبابات نفسها تلقائيًا. الأسلحة تقليدية فقط.</p>
+    <p>في المعركة السريعة دمّر مقر القيادة لكل خصم وقواعده المتقدمة. وفي الطويلة لا نهاية حتى يسقط آخر مبنى وآخر مقاتل، ومن فقد كل مبانيه تنكشف مواقع جنوده. تستطيع تأسيس قاعدة ثانية بمركبة قيادة من ورشة التوسّع. ابدأ بمحطة طاقة لتظهر بقية المباني، واحمها، فإنتاجها ينخفض كلما تضررت، وعند العجز تتوقف الأبراج والمضادات ويبطؤ البناء والإنتاج. ابنِ مصهرًا لتجمع عرباته الذهب، ثم وجّهها إلى الجواهر فهي بضعف قيمته، وإلى الألماس فهو بثلاثة أضعافها. للأمريكيين مظليون ينزلون في أي مكان، وللسوفييت منطاد قصف ثقيل. ضع مهندسًا في عربة خفيفة ليُصلح مركباتك أثناء المعركة. احتل نقاط الإمداد لدخل ثابت، وأدخل المشاة البيوت ليقاتلوا محميين. شغّل محطات النفط بمهندس، وبعضها على جزر تصلها بمروحية النقل. كل وحدة تدمّر ما يكفي من العدو تترقى حتى ثلاث نجوم، وعندها يتعافى الجنود وتُصلح الدبابات نفسها تلقائيًا. الأسلحة تقليدية فقط.</p>
+    <p>في الخرائط البحرية ابنِ ميناءً على الماء عند أقرب شاطئ. المدمرة تكشف الغواصة وتغرقها، والغواصة تغرق الكبار، والزوارق تسقط طائرات الحاملة. الجنود والدبابات يعبرون بالحوّامة، والسوفييت يستطيعون العبور فوق جليد كاسحة القطب. لا تترك الحاملة بلا حراسة، فطائراتها تضيع معها.</p>
     <div id="keys"></div>
   </section>
 </main>
@@ -62,21 +64,22 @@
   <button id="bReport" hidden>تقرير المعركة</button>
   <div id="veil" hidden><div id="sheet"></div></div>
 </div>
-<script src="js/data.js?v=122902"></script>
-<script src="js/maps.js?v=122902"></script>
-<script src="js/sim.js?v=122902"></script>
-<script src="art/art.js?v=122902"></script>
-<script src="js/render.js?v=122902"></script>
-<script src="js/terrain.js?v=122902"></script>
-<script src="js/bake3d.js?v=122902"></script>
-<script src="js/iso.js?v=122902"></script>
-<script src="js/fx.js?v=122902"></script>
-<script src="js/sci.js?v=122902"></script>
-<script src="js/sound.js?v=122902"></script>
-<script src="voice/clips.js?v=122902"></script>
-<script src="js/skin.js?v=122902"></script>
-<script src="js/report.js?v=122902"></script>
-<script src="js/net.js?v=122902"></script>
-<script src="js/main.js?v=122902"></script>
+<script src="js/data.js?v=122903"></script>
+<script src="js/maps.js?v=122903"></script>
+<script src="js/sim.js?v=122903"></script>
+<script src="art/art.js?v=122903"></script>
+<script src="js/render.js?v=122903"></script>
+<script src="js/terrain.js?v=122903"></script>
+<script src="js/bake3d.js?v=122903"></script>
+<script src="js/iso.js?v=122903"></script>
+<script src="js/fx.js?v=122903"></script>
+<script src="js/sci.js?v=122903"></script>
+<script src="js/sea.js?v=122903"></script>
+<script src="js/sound.js?v=122903"></script>
+<script src="voice/clips.js?v=122903"></script>
+<script src="js/skin.js?v=122903"></script>
+<script src="js/report.js?v=122903"></script>
+<script src="js/net.js?v=122903"></script>
+<script src="js/main.js?v=122903"></script>
 </body>
 </html>

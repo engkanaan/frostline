@@ -24,7 +24,18 @@ const DMG = {
   wind: { inf: 1, light: .5, heavy: .25, air: 1, ship: .3, bld: .1 },
   drill: { inf: .8, light: 1, heavy: .9, air: 0, ship: 0, bld: 1.7 },
   crush: { inf: 3, light: 1.4, heavy: 1, air: 0, ship: 0, bld: 0 },
+  // أسلحة البحر
+  naval: { inf: .8, light: 1, heavy: .8, air: 0, ship: 0, bld: 1.05 }, // مدفع المدمرة: للسفن والشاطئ
+  torp: { inf: 0, light: 0, heavy: 0, air: 0, ship: 0, bld: 0 }, // طوربيد: لما يطفو أو يغوص، والموانئ
+  depth: { inf: 0, light: 0, heavy: 0, air: 0, ship: 0, bld: 0 }, // قنابل الأعماق
+  cruise: { inf: .7, light: .9, heavy: .7, air: 0, ship: 0, bld: 1.5 }, // صواريخ جوالة تقليدية
+  rail: { inf: .6, light: 1, heavy: 1.1, air: 0, ship: 0, bld: .95 },
+  strike: { inf: .6, light: 1, heavy: .8, air: .35, ship: .35, bld: 1 }, // طائرات الحاملة
+  coast: { inf: 0, light: 0, heavy: 0, air: 0, ship: 0, bld: 0 },
 };
+// درعان للبحر: hull سفينة طافية، وdeep غواصة غاطسة لا يصيبها إلا الطوربيد وقنابل الأعماق والطائرات. وdock الميناء
+{ const H = { bullet: .12, shell: .7, rocket: .75, seeker: .85, flak: .35, siege: .9, aagun: 0, sam: 0, blast: .8, tower: .55, aam: .5, swarm: .7, ray: .9, frost: .5, wind: .1, drill: 0, crush: 0, naval: 1, torp: 1.35, depth: 0, cruise: .8, rail: 1.25, strike: 1, coast: 1.1 }, D = { torp: 1.1, depth: 1.5, strike: .6 };
+  for (const w in DMG) { DMG[w].hull = H[w] || 0; DMG[w].deep = D[w] || 0; DMG[w].dock = w === 'torp' ? .9 : DMG[w].bld; } }
 
 // range و sight بالمربعات، speed بالبكسل في الثانية. زمن الإنتاج من الثمن (WORK)، وtime للمباني التي لا تُشترى
 const UNITS = {
@@ -69,6 +80,19 @@ const UNITS = {
   fighter: { cat: 'air', plane: 1, guard: 1, arm: 'air', cost: 900, hp: 260, speed: 235, range: 6.5, dmg: 44, cd: .7, w: 'aam', ammo: 6, sight: 9, r: 17, need: 'airfield' },
   bomber: { cat: 'air', plane: 1, arm: 'air', cost: 1200, hp: 400, speed: 185, range: 1, dmg: 125, cd: .17, w: 'blast', splash: 1.7, ammo: 4, sight: 8, r: 20, need: 'airfield' },
   airship: { cat: 'air', fac: 'su', arm: 'ship', cost: 1700, hp: 2500, speed: 42, turn: .022, range: 1.3, dmg: 130, cd: 1.7, w: 'blast', bomb: 1, splash: 1.7, sight: 9, r: 40, need: 'airfield', tech: 'lab' },
+  // ---------- البحرية: تُبنى في الميناء، وعلى الخرائط ذات البحر فقط ----------
+  // sea تسير في الماء العميق، hover برمائية، sonar مدى كشف الغواصات بالمربعات، w2 سلاح ثانٍ لما لا يصيبه الأول
+  boat: { cat: 'sea', arm: 'hull', cost: 420, hp: 340, speed: 98, turn: .1, range: 6.5, dmg: 12, cd: .24, w: 'flak', w2: 'depth', dmg2: 55, range2: 3.2, sonar: 6, sight: 9, r: 20, need: 'port' },
+  hover: { cat: 'sea', hover: 1, arm: 'light', cost: 650, hp: 460, speed: 92, turn: .09, range: 0, dmg: 0, cd: 1, seat: 8, sight: 7, r: 27, need: 'port' },
+  destroyer: { cat: 'sea', arm: 'hull', cost: 900, hp: 860, speed: 64, turn: .055, range: 8.5, dmg: 58, cd: 1.9, w: 'naval', w2: 'depth', dmg2: 120, range2: 4.6, sonar: 9, sight: 9, r: 29, need: 'port', tech: 'factory' },
+  // الأمريكيون: القوة من بعيد
+  rail: { cat: 'sea', fac: 'us', arm: 'hull', cost: 1450, hp: 950, speed: 58, turn: .05, range: 11, dmg: 205, cd: 5, w: 'rail', sight: 9, r: 30, need: 'port', tech: 'radar' },
+  carrier: { cat: 'sea', fac: 'us', max: 2, wing: 4, arm: 'hull', cost: 2600, hp: 2500, speed: 40, turn: .03, range: 15, dmg: 1, cd: .5, w: 'strike', sight: 10, r: 50, need: 'port', tech: ['lab', 'airfield'] },
+  jet: { cat: 'air', deck: 1, arm: 'air', cost: 300, hp: 165, speed: 215, range: 5, dmg: 72, cd: .5, w: 'strike', ammo: 2, sight: 7, r: 12, need: 'none' }, // طائرة الحاملة، لا تُشترى
+  // السوفييت: الأعماق والجليد
+  sub: { cat: 'sea', fac: 'su', dive: 1, arm: 'hull', cost: 850, hp: 430, speed: 60, turn: .05, range: 7, dmg: 125, cd: 3.4, w: 'torp', sonar: 5, sight: 8, r: 26, need: 'port', tech: 'factory' },
+  polar: { cat: 'sea', fac: 'su', ice: 1, arm: 'hull', cost: 1250, hp: 1150, speed: 50, turn: .045, range: 5.5, dmg: 15, cd: .2, w: 'frost', sight: 8, r: 32, need: 'port', tech: 'radar' },
+  msub: { cat: 'sea', fac: 'su', dive: 1, max: 3, arm: 'hull', cost: 1900, hp: 760, speed: 46, turn: .035, range: 13.5, min: 4, dmg: 78, cd: 9, w: 'cruise', salvo: 4, splash: 1.3, sight: 8, r: 35, need: 'port', tech: 'lab' },
   cargo: { cat: 'air', fac: 'us', cargo: 1, arm: 'air', cost: 1000, time: 1, hp: 430, speed: 180, range: 0, dmg: 0, cd: 1, sight: 7, r: 26, need: 'none' }, // طائرة الإنزال، لا تُشترى
 };
 
@@ -87,6 +111,8 @@ const BLDS = {
   airfield: { w: 3, h: 2, use: 30, cost: 1100, hp: 1000, sight: 7, tech: 'radar' },
   lab: { w: 2, h: 2, use: 40, cost: 1200, hp: 800, sight: 6, tech: 'radar' },
   expand: { w: 3, h: 2, use: 20, cost: 900, hp: 1000, sight: 6, tech: 'factory' },
+  port: { w: 3, h: 3, use: 25, cost: 1000, hp: 1500, sight: 9, tech: 'barracks', sea: 1, sonar: 7 },
+  coast: { w: 1, h: 1, def: 1, use: 20, cost: 600, hp: 800, sight: 11, tech: 'port', sea: 1, sonar: 8, range: 11, dmg: 80, cd: 2.6, w8: 'coast', w2: 'torp', dmg2: 90, range2: 7.5 },
   fob: { w: 3, h: 3, sup: 30, cost: 2000, time: 6, hp: 2600, sight: 9, hidden: 1 },
   oil: { w: 2, h: 2, cost: 900, time: 1, hp: 1200, sight: 7, hidden: 1, neutral: 1 }, // محايدة حتى يشغّلها مهندس
   house: { w: 2, h: 2, cost: 0, time: 1, hp: 1000, sight: 8, neutral: 1 },
@@ -98,14 +124,14 @@ const FACTIONS = {
     speed: 1.1, range: 1.08, hp: 1, infCost: 1, vehCost: 1, tnkCost: 1, tnkSpeed: 1.1, tnkHp: 1, infHp: 1, infDmg: 1, dig: true,
     bn: { power: 'محطة توربينات' },
     colors: ['#2f7cc4', '#8a63d2', '#2fa88a', '#d8c04a'],
-    units: { rifle: 'فرقة رماة', at: 'فريق مضاد للدروع', aa: 'فريق دفاع جوي', eng: 'مهندس', sapper: 'خبير متفجرات', mcu: 'قافلة قيادة', hauler: 'مروحية نقل', caru: 'عربة إسناد خفيفة', cargo: 'طائرة إنزال', miner: 'عربة تعدين', scout: 'عربة استطلاع', tank: 'دبابة مناورة', lynx: 'دبابة خفيفة', sniper: 'دبابة قنص', guided: 'دبابة صواريخ موجهة', swarm: 'حاملة السرب', decoy: 'عربة السراب', dome: 'عربة القبة', spider: 'العنكبوت الشمسي', repair: 'عربة صيانة', arty: 'مدفع ذاتي الحركة', heli: 'مروحية هجومية', fighter: 'مقاتلة اعتراض', bomber: 'قاذفة سريعة' },
+    units: { rifle: 'فرقة رماة', at: 'فريق مضاد للدروع', aa: 'فريق دفاع جوي', eng: 'مهندس', sapper: 'خبير متفجرات', mcu: 'قافلة قيادة', hauler: 'مروحية نقل', caru: 'عربة إسناد خفيفة', cargo: 'طائرة إنزال', miner: 'عربة تعدين', scout: 'عربة استطلاع', tank: 'دبابة مناورة', lynx: 'دبابة خفيفة', sniper: 'دبابة قنص', guided: 'دبابة صواريخ موجهة', swarm: 'حاملة السرب', decoy: 'عربة السراب', dome: 'عربة القبة', spider: 'العنكبوت الشمسي', repair: 'عربة صيانة', arty: 'مدفع ذاتي الحركة', heli: 'مروحية هجومية', fighter: 'مقاتلة اعتراض', bomber: 'قاذفة سريعة', boat: 'زورق دورية', hover: 'حوّامة إنزال', destroyer: 'مدمرة', rail: 'مدمرة الصاعقة', carrier: 'حاملة طائرات', jet: 'طائرة الحاملة' },
   },
   su: {
     name: 'السوفييت', short: 'سوفييتي', trait: 'دبابات أثقل وأبطأ وأغلى، وجندي أضعف وأرخص',
     speed: .95, range: 1, hp: 1.15, infCost: .8, vehCost: 1.05, tnkCost: 1.15, tnkSpeed: .84, tnkHp: 1.36, infHp: .85, infDmg: .85, dig: false,
     bn: { power: 'محطة حرارية' },
     colors: ['#cf3f31', '#dd8a2c', '#a83a6b', '#8c5a3c'],
-    units: { rifle: 'فرقة مجندين', at: 'فريق قاذفات', aa: 'فريق صواريخ جوية', eng: 'مهندس', sapper: 'خبير تفجير', mcu: 'مجنزرة قيادة', hauler: 'مروحية شحن', cars: 'ناقلة خفيفة', airship: 'منطاد القصف', miner: 'قلّابة مناجم', scout: 'سيارة مدرعة', tank: 'دبابة ثقيلة', react: 'دبابة درع تفاعلي', quad: 'دبابة مدافع رشاشة', siege: 'دبابة حصار', frost: 'دبابة الصقيع', mole: 'الخُلد الحفّار', wind: 'دبابة الإعصار', wheel: 'عجلة القيصر', repair: 'عربة ورشة', arty: 'راجمة صواريخ', heli: 'مروحية مدرعة', fighter: 'مقاتلة جبهة', bomber: 'قاذفة ثقيلة' },
+    units: { rifle: 'فرقة مجندين', at: 'فريق قاذفات', aa: 'فريق صواريخ جوية', eng: 'مهندس', sapper: 'خبير تفجير', mcu: 'مجنزرة قيادة', hauler: 'مروحية شحن', cars: 'ناقلة خفيفة', airship: 'منطاد القصف', miner: 'قلّابة مناجم', scout: 'سيارة مدرعة', tank: 'دبابة ثقيلة', react: 'دبابة درع تفاعلي', quad: 'دبابة مدافع رشاشة', siege: 'دبابة حصار', frost: 'دبابة الصقيع', mole: 'الخُلد الحفّار', wind: 'دبابة الإعصار', wheel: 'عجلة القيصر', repair: 'عربة ورشة', arty: 'راجمة صواريخ', heli: 'مروحية مدرعة', fighter: 'مقاتلة جبهة', bomber: 'قاذفة ثقيلة', boat: 'زورق حراسة', hover: 'حوّامة إنزال', destroyer: 'مدمرة ثقيلة', sub: 'غواصة هجومية', polar: 'كاسحة القطب', msub: 'غواصة «الحوت الأسود»' },
   },
 };
 
@@ -113,10 +139,15 @@ const FACTIONS = {
 const WORK = 40;
 // عند عجز الطاقة يبطؤ البناء والإنتاج بقدر العجز: من 60% عند عجز بسيط إلى 25% عند عجز شديد. والدفاعات الأرضية والجوية تتوقف
 const POWER = { top: .6, low: .25 };
-const BNAMES = { power: 'محطة طاقة', hq: 'مقر القيادة', depot: 'مستودع إمداد', barracks: 'ثكنة', smelter: 'مصهر معادن', house: 'بيت', oil: 'محطة نفط', factory: 'مصنع مركبات', tower: 'برج دفاع', sam: 'بطارية دفاع جوي', airfield: 'قاعدة جوية', expand: 'ورشة توسّع', fob: 'قاعدة متقدمة', radar: 'محطة رادار', lab: 'مركز أبحاث', helipad: 'مهبط مروحيات' };
+const BNAMES = { power: 'محطة طاقة', hq: 'مقر القيادة', depot: 'مستودع إمداد', barracks: 'ثكنة', smelter: 'مصهر معادن', house: 'بيت', oil: 'محطة نفط', factory: 'مصنع مركبات', tower: 'برج دفاع', sam: 'بطارية دفاع جوي', airfield: 'قاعدة جوية', expand: 'ورشة توسّع', fob: 'قاعدة متقدمة', radar: 'محطة رادار', lab: 'مركز أبحاث', helipad: 'مهبط مروحيات', port: 'ميناء حربي', coast: 'بطارية ساحلية' };
 
 const bname = (k, fac) => (fac && FACTIONS[fac].bn[k]) || BNAMES[k];
 const DESC = {
+  port: 'يُبنى على الماء عند أقرب شاطئ، حتى 16 مربعًا من مبانيك. ينتج السفن ويكشف الغواصات القريبة', coast: 'صواريخ ضد السفن وطوربيد ضد الغواصات. لا تصيب البر ولا الجو',
+  boat: 'سريع ورخيص، رشاشه يصيب الطيران والمشاة، ومعه قنابل أعماق خفيفة', hover: 'تسير على الماء والبر بلا سلاح. تحمل 8: الفرقة بمكان، والمركبة بثلاثة. انقر شاطئ العدو فتنزل حمولتها وحدها',
+  destroyer: 'مدفع يضرب السفن والشاطئ، وسونار يكشف الغواصات، وقنابل أعماق تغرقها', rail: 'طلقة كهرومغناطيسية تخترق كل ما على خطها: سفن ومركبات ومبانٍ. تعيد الشحن 5 ثوانٍ',
+  carrier: 'أربع طائرات تقلع إلى الهدف وتعود للتزود. ما يسقط منها يُعوَّض مجانًا كل 13 ثانية، وإن غرقت الحاملة ضاعت طائراتها. ضعيفة وحدها، فاحمها', jet: 'تقلع من الحاملة وتعود إليها',
+  sub: 'غاطسة لا يراها إلا السونار، وطوربيدها يغرق السفن. تنكشف لحظة الإطلاق', polar: 'تكسر الجليد وتصنعه: انقر الماء فتمد طريقًا جليديًا تعبره دباباتك وتعلق فيه سفن العدو', msub: 'تطفو لتطلق 4 صواريخ جوالة على القواعد البعيدة، ثم تغوص. أضعف لحظاتها حين تطفو',
   swarm: 'تطلق 6 مسيّرات تطارد الهدف وتنتقل إلى غيره إن دُمّر. المضادات الجوية تسقطها', decoy: 'تنشر 4 دبابات وهمية تتلقى نيران العدو بدل جيشك. تعمل وحدها عند اقتراب العدو، أو بزر U',
   dome: 'قبة تمتص القذائف القادمة من خارجها. من يدخل تحتها يتجاوزها، والقنابل من فوقها تمر', spider: 'يمشي فوق الصخور والأنهار، وشعاعه يشتد أربع مرات كلما ثبت على هدف واحد. واحد فقط في الميدان',
   frost: 'تبطئ العدو ثم تجمّده فيتضاعف ما يصيبه. وانقر الماء لتجمّد النهر وتعبر فوقه', mole: 'تمشي تحت الأرض والأنهار والصخور ومعها فرقتان، ثم تنفجر خارجة داخل قاعدة العدو',
@@ -150,7 +181,10 @@ const BRIDGE = { plant: 3, fuse: 4, mend: 6, dmg: 900 }; // ثواني الزر�
 const TAKE = { oil: 4, time: 12, under: .5, near: ['barracks', 'tower', 'sam'] };
 const HNAME = ['بيت', 'عمارة سكنية', 'متجر', 'حظيرة', 'طاحونة'];
 // العلوم الخاصة: الصقيع والجليد والقبة والحفر، وعاصفة القطب، والصناديق
-const SCI = { chill: { inf: .12, light: .085, heavy: .065, bld: .05 }, ice: 3.5, thaw: 5, brittle: 1.6, melt: 75, lane: 13, dome: 3.6, domeOff: 10, fake: 26, fakeCd: 34, push: { inf: 11, light: 6, heavy: 3, air: 10, ship: 1 } };
+const SCI = { chill: { inf: .12, light: .085, heavy: .065, bld: .05, hull: .06 }, ice: 3.5, thaw: 5, brittle: 1.6, melt: 75, lane: 13, dome: 3.6, domeOff: 10, fake: 26, fakeCd: 34, push: { inf: 11, light: 6, heavy: 3, air: 10, ship: 1, hull: 3, deep: 0 } };
+// البحر: بعد الميناء عن المباني، وتعويض طائرات الحاملة ووقودها بلا سطح، ومدة انكشاف الغواصة وطفوها، وكسر الجليد
+const NAVY = { reach: 16, build: 13, fuel: 14, field: 45, show: 2.6, up: 5.5, crack: 5, body: 150 };
+const MODES = { quick: 'سريعة', long: 'طويلة' };
 const STORM = { base: 210, radar: 25, lab: 40, min: 100, t: 14, r: 6.5 };
 const CRATE = { every: 70, max: 3 };
 const techOf = d => d.tech ? [].concat(d.tech) : [];
@@ -160,10 +194,10 @@ const CAP = { base: 20, depot: 10, max: 60 };
 // think سرعة القرار، first أول هجوم، gap الفاصل بين الهجمات، stay مدة بقاء الموجة،
 // wave حجم أول موجة، max أكبر موجة، army سقف الجيش، reach إلى أي حد يحتل النقاط القريبة منك
 const LEVELS = {
-  easy: { name: 'سهل', think: 3.4, first: 480, gap: 190, stay: 60, wave: 4, max: 8, army: 12, reach: .6, ships: 0, eco: .7, lim: 2, legend: 1e9 },
-  normal: { name: 'متوسط', think: 2.4, first: 390, gap: 200, stay: 55, wave: 5, max: 12, army: 18, reach: .85, ships: 1, eco: .82, lim: 2, legend: 1000 },
-  hard: { name: 'صعب', think: 1.7, first: 300, gap: 180, stay: 60, wave: 6, max: 16, army: 24, reach: 1, ships: 1, eco: 1, lim: 2, legend: 760 },
-  expert: { name: 'خبير', think: .8, first: 160, gap: 65, stay: 200, wave: 9, max: 28, army: 60, reach: 9, ships: 2, eco: 1, lim: 3, legend: 560 },
+  easy: { name: 'سهل', think: 3.4, first: 480, gap: 190, stay: 60, wave: 4, max: 8, army: 12, reach: .6, ships: 0, navy: 3, eco: .7, lim: 2, legend: 1e9 },
+  normal: { name: 'متوسط', think: 2.4, first: 390, gap: 200, stay: 55, wave: 5, max: 12, army: 18, reach: .85, ships: 1, navy: 5, eco: .82, lim: 2, legend: 1000 },
+  hard: { name: 'صعب', think: 1.7, first: 300, gap: 180, stay: 60, wave: 6, max: 16, army: 24, reach: 1, ships: 1, navy: 8, eco: 1, lim: 2, legend: 760 },
+  expert: { name: 'خبير', think: .8, first: 160, gap: 65, stay: 200, wave: 9, max: 28, army: 60, reach: 9, ships: 2, navy: 12, eco: 1, lim: 3, legend: 560 },
 };
 
 const ART = {}; // رسوم محسّنة، يملؤها art/art.js
@@ -183,4 +217,4 @@ function atanD(y, x) {
 }
 const powD = (a, b) => Math.round(a ** b * 1e6) / 1e6;
 
-if (typeof module !== 'undefined') Object.assign(globalThis, { hyp, sinD, cosD, atanD, powD, TILE, T, PASS, DMG, UNITS, BLDS, FACTIONS, BNAMES, DESC, INCOME, CAP, LEVELS, ORE, SIZES, RANK, POWER, WORK, bname, DROP, BRIDGE, TAKE, HNAME, SCI, STORM, CRATE, techOf });
+if (typeof module !== 'undefined') Object.assign(globalThis, { hyp, sinD, cosD, atanD, powD, TILE, T, PASS, DMG, UNITS, BLDS, FACTIONS, BNAMES, DESC, INCOME, CAP, LEVELS, ORE, SIZES, RANK, POWER, WORK, bname, DROP, BRIDGE, TAKE, HNAME, SCI, STORM, CRATE, NAVY, MODES, techOf });

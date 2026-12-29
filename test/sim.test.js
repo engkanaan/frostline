@@ -7,10 +7,10 @@ for (const d of MAPS) for (const size of ['s', 'm', 'l']) {
   const { G, W } = S, n = W.n, h = G.players.map(p => W.map.starts[p.slot]);
   assert(['gold', 'gem', 'dia'].every(k => G.gold.some(c => c.k === k)), 'معدن ناقص');
   const f = S.field(h[0][0] + 3, h[0][1] + 3 < n ? h[0][1] + 3 : h[0][1] - 3);
-  for (const q of G.points) assert(f[q.y * n + q.x] < 1e8, `${d.id}: نقطة معزولة ${q.x},${q.y}`);
-  for (const c of G.gold) assert(f[c.y * n + c.x] < 1e8, `${d.id} ${size}: عرق معزول ${c.x},${c.y}`);
+  if (!d.sea) for (const q of G.points) assert(f[q.y * n + q.x] < 1e8, `${d.id}: نقطة معزولة ${q.x},${q.y}`);
+  if (!d.isle) for (const c of G.gold) assert(f[c.y * n + c.x] < 1e8, `${d.id} ${size}: عرق معزول ${c.x},${c.y}`);
   for (const b of G.blds) if (b.k === 'house') assert(f[(b.ty + b.h) * n + b.tx] < 1e8, `${d.id} ${size}: بيت معزول`);
-  for (const [x, y] of h.slice(1)) assert([[3, 3], [-3, 3], [3, -3], [-3, -3]].some(([a, b]) => f[(y + b) * n + x + a] < 1e8), d.id + ': قاعدة معزولة');
+  if (!d.isle) for (const [x, y] of h.slice(1)) assert([[3, 3], [-3, 3], [3, -3], [-3, -3]].some(([a, b]) => f[(y + b) * n + x + a] < 1e8), d.id + ': قاعدة معزولة');
   console.log(d.id, size, 'n=' + n, 'points=' + G.points.length, 'ore=' + G.gold.length, 'houses=' + G.blds.filter(b => b.k === 'house').length);
 }
 for (const [map, foes, level, ally] of [['pine', 1, 'easy', true], ['ice', 2, 'normal', true], ['mesa', 3, 'hard', false], ['port', 3, 'normal', true]]) {

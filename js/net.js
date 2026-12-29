@@ -85,7 +85,7 @@ const Net = {
   lobby() { if (this.host) this.seats.forEach((p, i) => p.conn && p.conn.send({ t: 'lobby', you: i, seats: this.seats.map(s => ({ name: s.name, fac: s.fac })), cfg: this.cfg })); this.ui.room(); },
   start() {
     if (!this.host || this.seats.length < 2) return; const c = this.cfg, seats = this.seats.map((s, i) => ({ name: s.name, fac: s.fac, team: c.coop ? 0 : i, ai: false })); for (let i = this.bots; i > 0; i--) seats.push({ name: '', fac: 'rnd', team: c.coop ? 1 : seats.length, ai: true });
-    this.opt = { map: c.map, size: c.size, level: c.level, funds: c.funds, foes: seats.length - 1, ally: !!c.coop, fac: seats[0].fac, seats, rs: Math.random() * 4294967296 | 0 };
+    this.opt = { map: c.map, mode: MODES[c.mode] ? c.mode : 'quick', size: c.size, level: c.level, funds: c.funds, foes: seats.length - 1, ally: !!c.coop, fac: seats[0].fac, seats, rs: Math.random() * 4294967296 | 0 };
     this.seats.forEach((p, i) => { p.at = 0; if (p.conn) p.conn.send({ t: 'start', opt: this.opt, you: i }); }); this.launch(this.opt, 0);
   },
   launch(opt, me, save) { Object.assign(this, { state: 'play', play: true, me, opt, q: [], cmds: [], hold: null, acc: 0, stall: 0, warm: !this.host }); this.prints.clear(); this.ui.start(opt, me, save); },
@@ -111,7 +111,7 @@ const Net = {
   setHold(h) { if (this.host) { while (this.play && this.q.length && !G.over) this.one(); const l = this.seats.find((s, i) => i && !s.conn && !s.gone && G.players[i].alive); if (l) h = { why: 'lost', by: l.name }; this.cast({ t: 'held', h }); } this.hold = h; this.ui.hold(h); },
   fromHost(m) {
     if (m.t === 'brb' && !this.play) { const c = this.conn; this.conn = null; if (c) c.close(true); return this.await(); } if (m.t === 'bye') return this.fail('أغلق المضيف الغرفة.'); if (m.t === 'no') return this.fail({ ver: 'نسختك من اللعبة تختلف عن نسخة المضيف. افتحا الرابط نفسه، أو نزّلا الملف نفسه.', full: 'الغرفة ممتلئة: 4 لاعبين كحد أقصى.', busy: 'بدأت المعركة في هذه الغرفة. انتظر نهايتها.' }[m.why] || 'رفض المضيف الدخول.');
-    if (m.t === 'lobby' && Array.isArray(m.seats)) { this.seats = m.seats.slice(0, 4).map(s => ({ name: this.tidy(s.name), fac: s.fac === 'su' ? 'su' : 'us' })); this.me = m.you | 0; const c = m.cfg || {}; this.cfg = { map: String(c.map), size: SIZES[c.size] ? c.size : 'm', level: LEVELS[c.level] ? c.level : 'normal', funds: +c.funds || 1500, coop: !!c.coop, bots: c.bots | 0 }; if (!this.play) this.state = 'lobby'; this.waiting = 0; return this.ui.room(); }
+    if (m.t === 'lobby' && Array.isArray(m.seats)) { this.seats = m.seats.slice(0, 4).map(s => ({ name: this.tidy(s.name), fac: s.fac === 'su' ? 'su' : 'us' })); this.me = m.you | 0; const c = m.cfg || {}; this.cfg = { map: String(c.map), mode: MODES[c.mode] ? c.mode : 'quick', size: SIZES[c.size] ? c.size : 'm', level: LEVELS[c.level] ? c.level : 'normal', funds: +c.funds || 1500, coop: !!c.coop, bots: c.bots | 0 }; if (!this.play) this.state = 'lobby'; this.waiting = 0; return this.ui.room(); }
     if (m.t === 'start') { const o = m.opt; if (!o || !/^(rnd:\d+|[a-z]+)$/.test(o.map) || JSON.stringify(m).includes('<')) return this.fail('رسالة غير مفهومة من المضيف.'); return this.launch(o, m.you | 0, m.s); }
     if (!this.play) return; if (m.t === 'n') this.q.push({ c: m.c }, {}); if (m.t === 'sync' && !JSON.stringify(m).includes('<')) this.q.push({ s: m.s }); if (m.t === 'held') this.setHold(m.h);
   },
