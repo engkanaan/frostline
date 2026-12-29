@@ -46,7 +46,7 @@ const MAPS = [
     points: [[19, 9], [10, 20], [28, 20], [41, 11], [40, 40]],
   },
   {
-    id: 'isles', name: 'أرخبيل النفط', n: 80, m: 104, l: 140, info: 'جزر نفط لا تصلها إلا المروحيات', veins: [[25, 13, 'gem'], [31, 24, 'dia']], houses: [], oils: [[36, 38, 2], [38, 6, 1], [18, 24, 2]],
+    id: 'isles', name: 'أرخبيل النفط', n: 80, m: 104, l: 140, info: 'جزر نفط تصلها بالمروحيات أو فوق الجليد', veins: [[25, 13, 'gem'], [31, 24, 'dia']], houses: [], oils: [[36, 38, 2], [38, 6, 1], [18, 24, 2]],
     pal: { g: ['#a9b06a', '#bcbf7c', '#96a45c'], road: '#dcc795', shore: '#ecd9a4', water: '#2fa3a8', deep: '#1c7f92', rock: '#8a7d68', rockTop: '#b7a98d', tree: ['#3f7a45', '#5a9a50'], leaf: 'palm', bloom: ['#f2c94c', '#ef7f6a'] },
     make(m) {
       m.blob(39.5, 39.5, 12.5, T.WATER); m.blob(39.5, 7, 9.5, T.WATER); m.blob(33, 2, 5, T.WATER); m.blob(46, 2, 5, T.WATER); m.blob(39.5, 39.5, 5.4, T.GROUND); m.blob(39.5, 7, 3.6, T.GROUND);
