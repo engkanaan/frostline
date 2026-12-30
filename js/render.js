@@ -221,7 +221,7 @@ function drawFx(c, dt) {
 }
 
 // ---------- الإطار ----------
-function resize() { const b = R.cv.getBoundingClientRect(); R.dpr = Math.min(2, devicePixelRatio || 1); R.w = b.width; R.h = b.height; R.cv.width = R.w * R.dpr; R.cv.height = R.h * R.dpr; }
+function resize() { const b = R.cv.getBoundingClientRect(); R.dpr = Math.min(G3 ? 1.25 : 2, devicePixelRatio || 1); R.w = b.width; R.h = b.height; R.cv.width = R.w * R.dpr; R.cv.height = R.h * R.dpr; }
 function clampCam() { const m = R.cam, vw = R.w / m.z, vh = R.h / m.z, e = 90; m.x = vw > W.size + 2 * e ? W.size / 2 - vw / 2 : clamp(m.x, -e, W.size + e - vw); m.y = vh > W.size + 2 * e ? W.size / 2 - vh / 2 : clamp(m.y, -e, W.size + e - vh); }
 let toWorld = (sx, sy) => ({ x: R.cam.x + sx / R.cam.z, y: R.cam.y + sy / R.cam.z });
 function initRender() { R.ground = paintGround(W.map, Math.min(32, (Math.min(screen.width, screen.height) < 600 ? 3000 : 4096) / W.n | 0)); R.fog = mkc(W.n, W.n); R.fogD = R.fog.getContext('2d').createImageData(W.n, W.n); R.fogA = new Float32Array(W.n * W.n).fill(255); R.mini = paintGround(W.map, 4); R.fx = []; R.pings = []; R.says = []; R.brOld = []; syncBridges(); prebake(); }

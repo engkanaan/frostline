@@ -365,4 +365,4 @@ h2{font-size:17px;font-weight:700;margin-bottom:8px}
 #maps .nav{display:inline-block;font-style:normal;font-size:12px;line-height:1.5;padding:0 7px;margin-inline-start:7px;border-radius:4px;background:#17637c;color:#dff6fb;vertical-align:1px}
 
 #cv3{position:absolute;z-index:0;pointer-events:none}
-#fps3{position:absolute;left:10px;z-index:1;pointer-events:none;font-size:12px;font-variant-numeric:tabular-nums;background:#10181cb0;color:#dfe9e6;border-radius:6px;padding:2px 8px}#fps3:empty{display:none}
+#fps3{position:absolute;left:10px;z-index:1;border:0;cursor:pointer;font-family:inherit;direction:rtl;font-size:12px;font-variant-numeric:tabular-nums;background:#10181cb0;color:#dfe9e6;border-radius:6px;padding:2px 8px}#fps3:empty{display:none}
