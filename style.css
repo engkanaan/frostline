@@ -383,3 +383,5 @@ h2{font-size:17px;font-weight:700;margin-bottom:8px}
  #top{gap:4px;padding:4px}#top>*{padding:2px 6px;min-height:34px;font-size:12px}.tools button{padding:2px 7px;min-height:34px}#clock{display:none}#top #foesBar{display:none!important}
  #dial{width:72px;height:72px;bottom:6px}
 }
+.tools button{white-space:nowrap}
+@media(max-width:480px){.tools #bIn,.tools #bOut{display:none}.tools{gap:5px;padding:4px 5px}.tools button{padding:2px 8px;font-size:12px}}
