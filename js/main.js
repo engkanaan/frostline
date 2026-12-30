@@ -164,7 +164,7 @@ const order = (ids, k, x = 0, y = 0, id = 0) => act({ a: 'ord', ids, k, x, y, id
 
 // ---------- لوحة الأوامر ----------
 // شاشة واسعة: لوحة جانبية فيها الموارد أيضًا. شاشة صغيرة: لوحة سفلية
-const side = matchMedia('(min-width:901px) and (min-height:540px)'), layout = () => { $('game').classList.toggle('side', side.matches); const q = ['cash', 'power', 'pop'].map($); side.matches ? $('hud').append(...q) : $('top').prepend(...q); if (running) resize(); }; side.addEventListener('change', layout);
+const side = matchMedia('(min-width:901px) and (min-height:540px), (min-width:560px) and (max-height:539px) and (orientation:landscape)'), layout = () => { $('game').classList.toggle('side', side.matches); const q = ['cash', 'power', 'pop'].map($); side.matches ? $('hud').append(...q) : $('top').prepend(...q); if (running) resize(); }; side.addEventListener('change', layout);
 $('cash').insertAdjacentHTML('afterbegin', glyph('coin')); layout();
 const TABS0 = [['sea', 'البحرية']], TABS = [['bld', 'المباني'], ['def', 'الدفاع'], ['inf', 'المشاة'], ['veh', 'المركبات'], ['tnk', 'الدبابات'], ['air', 'الطيران']];
 const WHY = { no: 'لا يمكن تنفيذ هذا الآن', lock: 'المبنى المطلوب غير متوفر', money: 'الموارد لا تكفي', cap: 'بلغت سعة الجيش، ابنِ مستودعًا', full: 'قائمة الإنتاج ممتلئة', busy: 'يمكن بناء مبنيين فقط في وقت واحد', busydef: 'يمكن بناء دفاعين فقط في وقت واحد', max: 'بلغت العدد الأقصى من هذه السفينة', pads: 'كل قاعدة جوية تتسع لـ4 طائرات', one: 'لا يُسمح إلا بواحدة منها في الميدان', place: 'لا يمكن البناء هنا، اختر أرضًا خالية قرب قاعدتك' }, SHORE = 'الميناء يُبنى على الماء بمحاذاة الشاطئ، وأمامه بحر مفتوح';

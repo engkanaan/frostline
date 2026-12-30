@@ -368,3 +368,18 @@ h2{font-size:17px;font-weight:700;margin-bottom:8px}
 #fps3{position:absolute;left:10px;z-index:1;border:0;cursor:pointer;font-family:inherit;direction:rtl;font-size:12px;font-variant-numeric:tabular-nums;background:#10181cb0;color:#dfe9e6;border-radius:6px;padding:2px 8px}#fps3:empty{display:none}
 #test3{position:absolute;left:10px;z-index:1;border:0;cursor:pointer;font:inherit;font-size:12px;direction:rtl;background:#10181cb0;color:#ffd65a;border-radius:6px;padding:2px 10px}#fps3[hidden]+#test3{display:none}
 #bench3{position:absolute;left:10px;top:190px;z-index:5;direction:rtl;background:#10181cf2;color:#e9f0ee;border:1px solid #3c5560;border-radius:8px;padding:14px 16px;max-width:calc(100vw - 20px);overflow-x:auto;font-size:14px}#bench3[hidden]{display:none}#bench3 p{margin:6px 0;color:#b5c2c4}#bench3 table{border-collapse:collapse;font-variant-numeric:tabular-nums}#bench3 th,#bench3 td{padding:4px 8px;text-align:center;border-bottom:1px solid #2b3b43;white-space:nowrap}#bench3 td:first-child{text-align:right}#bench3 .on td{background:#1f5f9e}#bench3 button{margin-top:8px;min-height:40px;padding:4px 18px;border:0;border-radius:6px;background:#2b4a58;color:#fff;font:inherit;cursor:pointer}
+#fps3.sm,#test3.sm{min-height:30px;font-size:11px;padding:0 9px}
+@media(max-width:700px),(max-height:539px){#bench3{top:6px;left:6px;max-width:calc(100vw - 12px);max-height:calc(100dvh - 12px);overflow:auto;padding:10px;font-size:12px}#bench3 th,#bench3 td{padding:3px 4px}}
+/* جوال بالعرض: لوحة جانبية مصغرة */
+@media(max-height:539px) and (orientation:landscape){
+ #game.side{--w:clamp(236px,35vw,300px)}
+ .side #console{padding:5px;gap:4px 6px;grid-template-rows:auto auto minmax(0,1fr) auto}
+ .side #mapbox{border-width:8px;border-image-width:8px}.side #mini{width:84px;height:84px}
+ .side #hud{gap:3px}#hud #cash{padding:1px 8px}#hud #cash b{font-size:20px}#hud #cash .gl{font-size:16px}#hud #rate,#hud #power,#hud #pop{font-size:11px;line-height:1.3}#hud #power{gap:2px}#hud #power>i{height:7px}
+ .side #cmd{display:flex;overflow-x:auto;gap:3px;scrollbar-width:none}.side #cmd button{flex:1 0 32px;height:32px}
+ .side #build{gap:3px}.side #tabs button{padding:2px 0;min-height:32px;justify-content:center}.side #tabs button span{display:none}.side #tabs .gl{font-size:20px}
+ .side #cards{gap:4px}.side #cards button{height:92px}
+ .side #info{height:58px;padding:4px 8px;font-size:12px;line-height:1.35}.side #info h3{font-size:13px}.side #info .por{width:48px;height:32px}
+ #top{gap:4px;padding:4px}#top>*{padding:2px 6px;min-height:34px;font-size:12px}.tools button{padding:2px 7px;min-height:34px}#clock{display:none}#top #foesBar{display:none!important}
+ #dial{width:72px;height:72px;bottom:6px}
+}
