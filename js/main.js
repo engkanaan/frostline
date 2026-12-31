@@ -329,8 +329,8 @@ const zoomBy = f => { zoom(R.cam.z * f, R.w / 2, R.h / 2); }; $('bIn').onclick =
 const swapView = () => { const w = toWorld(R.w / 2, R.h / 2), to = G3 ? 'iso' : ISO ? 'flat' : '3d'; GL3.on(false); isoMode(to !== 'flat'); if (to === '3d') GL3.on(true); store.set('view', to); if (!G3) R.cam.z = R.w < 760 ? 1.05 : 1.45; initRender(); look(w.x, w.y); hoverAt(); snd('click'); }; $('bView').onclick = swapView; $('bRl').onclick = () => GL3.spin3(.5); $('bRr').onclick = () => GL3.spin3(-.5); $('bPause').onclick = () => pause(true); $('bReport').onclick = () => { $('bReport').hidden = true; $('veil').hidden = false; }; $('bSpeed').onclick = () => { speed = { 1: 1.5, 1.5: 2, 2: 1 }[speed]; $('bSpeed').textContent = '×' + speed; };
 { const v = store.get('sound'); Snd.mode = v === false ? 0 : typeof v === 'number' ? v : 2; } // القيم القديمة true/false ما زالت مقبولة
 const paintSound = () => { $('bSound').textContent = ['صامت', 'بلا كلام', 'الصوت يعمل'][Snd.mode]; }; $('bSound').onclick = () => { Snd.mode = (Snd.mode + 2) % 3; store.set('sound', Snd.mode); paintSound(); if (Snd.mode) wake(); if (Snd.mode < 2) try { speechSynthesis.cancel(); } catch {} }; paintSound();
-// أجواء المعركة (ريح وأمواج وطبول): زر مستقل عن بقية الأصوات
-{ Mus.on = store.get('music') !== false; const paint = () => { $('bMus').setAttribute('aria-pressed', Mus.on); $('bMus').textContent = Mus.on ? 'الأجواء' : 'بلا أجواء'; }; $('bMus').onclick = () => { Mus.on = !Mus.on; store.set('music', Mus.on); paint(); if (Mus.on) wake(); }; paint(); }
+// الموسيقى: زر مستقل يظهر فقط إن وُجدت ملفاتها
+{ Mus.on = store.get('music') !== false; const paint = () => { $('bMus').setAttribute('aria-pressed', Mus.on); $('bMus').textContent = Mus.on ? 'الموسيقى' : 'بلا موسيقى'; }; $('bMus').onclick = () => { Mus.on = !Mus.on; store.set('music', Mus.on); paint(); if (Mus.on) wake(); }; paint(); Mus.ready = () => { $('bMus').hidden = false; }; }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { Amb.quiet(); Mus.stop(); } });
 $('dial').onclick = dial;
 // صوت ليلى: تسجيلات إن وُجدت، ثم نطق المنصة بأربعة أصوات، ثم صوت نسائي في المتصفح، وإلا فالنص
