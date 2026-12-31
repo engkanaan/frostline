@@ -6,14 +6,22 @@
 <meta name="claude:search" content="Frostline (خط الصقيع), an original Arabic real-time strategy game set in an alternate cold war. The player leads the Americans or the Soviets, picks one of eight maps or a generated one and one to three computer opponents, mines gold, gems and diamonds, builds a powered base of 3D-modelled buildings, garrisons houses, digs trenches, and commands infantry, tanks, artillery, aircraft, paratroopers and bomber airships from above. Bridges can be blown up and repaired, neutral oil stations captured, and new random maps generated. A development chart shows both armies before play. Red and blue poster menu with a dark command console. Also: RTS, base building war game, لعبة استراتيجية.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Lalezar&display=swap">
-<link rel="stylesheet" href="style.css?v=123013">
+<link rel="stylesheet" href="style.css?v=123014">
+<link rel="preload" as="image" href="art/front-us.webp"><link rel="preload" as="image" href="art/front-su.webp">
 </head>
 <body>
 <main id="menu">
-  <header>
-    <canvas id="hero" aria-hidden="true"></canvas>
-    <h1>خط الصقيع</h1>
+  <header id="front">
     <div id="facs" role="radiogroup" aria-label="اختر جيشك"></div>
+    <svg id="crack" aria-hidden="true" preserveAspectRatio="none"></svg>
+    <canvas id="snow" aria-hidden="true"></canvas>
+    <h1>خط الصقيع</h1>
+    <div id="play">
+      <button id="start1">ابدأ المعركة</button>
+      <button id="resume1" hidden>أكمل آخر معركة</button>
+      <p id="brief"></p>
+      <div><button data-to="setup">الخريطة والإعدادات</button><button data-to="friends">العب مع صديق</button></div>
+    </div>
   </header>
   <section id="setup">
     <div class="grp wide"><h2>الخريطة</h2><div id="maps" role="radiogroup" aria-label="الخريطة"></div><button id="reroll" type="button">ولّد خريطة جديدة</button></div>
@@ -64,26 +72,26 @@
   <button id="bReport" hidden>تقرير المعركة</button>
   <div id="veil" hidden><div id="sheet"></div></div>
 </div>
-<script src="js/data.js?v=123013"></script>
-<script src="js/maps.js?v=123013"></script>
-<script src="js/sim.js?v=123013"></script>
-<script src="art/art.js?v=123013"></script>
-<script src="js/render.js?v=123013"></script>
-<script src="js/terrain.js?v=123013"></script>
-<script src="js/bake3d.js?v=123013"></script>
-<script src="js/iso.js?v=123013"></script>
-<script src="js/fx.js?v=123013"></script>
-<script src="js/sci.js?v=123013"></script>
-<script src="js/sea.js?v=123013"></script>
-<script src="js/models3d.js?v=123013"></script>
-<script src="js/paint3d.js?v=123013"></script>
-<script src="js/gl3.js?v=123013"></script>
-<script src="js/sound.js?v=123013"></script>
-<script src="js/motion.js?v=123013"></script>
-<script src="voice/clips.js?v=123013"></script>
-<script src="js/skin.js?v=123013"></script>
-<script src="js/report.js?v=123013"></script>
-<script src="js/net.js?v=123013"></script>
-<script src="js/main.js?v=123013"></script>
+<script src="js/data.js?v=123014"></script>
+<script src="js/maps.js?v=123014"></script>
+<script src="js/sim.js?v=123014"></script>
+<script src="art/art.js?v=123014"></script>
+<script src="js/render.js?v=123014"></script>
+<script src="js/terrain.js?v=123014"></script>
+<script src="js/bake3d.js?v=123014"></script>
+<script src="js/iso.js?v=123014"></script>
+<script src="js/fx.js?v=123014"></script>
+<script src="js/sci.js?v=123014"></script>
+<script src="js/sea.js?v=123014"></script>
+<script src="js/models3d.js?v=123014"></script>
+<script src="js/paint3d.js?v=123014"></script>
+<script src="js/gl3.js?v=123014"></script>
+<script src="js/sound.js?v=123014"></script>
+<script src="js/motion.js?v=123014"></script>
+<script src="voice/clips.js?v=123014"></script>
+<script src="js/skin.js?v=123014"></script>
+<script src="js/report.js?v=123014"></script>
+<script src="js/net.js?v=123014"></script>
+<script src="js/main.js?v=123014"></script>
 </body>
 </html>
