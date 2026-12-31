@@ -1,5 +1,5 @@
-// أصوات الحركة المستمرة (مجنزرات، عجلات، مراوح، مظلات) والموسيقى الدورية.
-// الأصوات مولّدة بالكود مرة واحدة ثم تُكرَّر بلا فاصل. الموسيقى ملفات أصلية في music تكتبها tools/make_music.py
+// أصوات الحركة المستمرة (مجنزرات، عجلات، مراوح، مظلات) وأجواء المعركة.
+// كلها مولّدة بالكود: لا ملفات ولا حقوق لأحد.
 const TRACKED = new Set(['tank', 'lynx', 'sniper', 'guided', 'react', 'quad', 'siege', 'arty', 'swarm', 'decoy', 'dome', 'frost', 'mole', 'wind', 'wheel']), HEAVY = { siege: .82, react: .92, wheel: .7, lynx: 1.16, sniper: .95, quad: 1.04, arty: 1.02 };
 const Amb = {
   B: null, S: null, at: 0, rate: 22050,
@@ -56,17 +56,28 @@ const Para = {
   down(e) { const n = R.time; Snd.play('bootsdown', e.x, e.y); if (n - this.land > 8) setTimeout(() => { if (G) this.say(e, 'landed'); }, 700); this.land = n; },
 };
 
-// ---------- الموسيقى ----------
+// ---------- أجواء المعركة ----------
+// لا ألحان: ريح خفيفة وأمواج حسب الخريطة، وطبول منخفضة يصنعها القتال نفسه. تدخل مع إطلاق النار، تشتد معه، وتسكت بعده
 const Mus = {
-  on: true, a: null, next: 0, last: '', heat: 0, vol: 0, was: false, len: 0,
-  begin() { this.stop(); this.next = performance.now() + 14000; this.heat = 0; this.last = ''; },
-  stop() { if (this.a) { this.a.pause(); this.a.src = ''; this.a = null; } this.vol = 0; },
-  pick() { const own = G.players[ME].fac, L = this.heat > 14 ? ['war'] : this.last === own ? ['war', own] : [own]; return this.last === 'war' && L[0] === 'war' && this.heat < 40 ? own : L[0]; },
-  play(k) { this.stop(); this.last = k; const a = this.a = new Audio(`music/${k}.mp3`); a.volume = 0; const done = () => { if (this.a === a) { this.a = null; this.next = performance.now() + 95000 + Math.random() * 50000; } }; a.onended = done; a.onerror = done; a.play().catch(() => { if (this.a === a) { this.a = null; this.next = performance.now() + 8000; } }); },
-  shot() { this.heat = Math.min(80, this.heat + 1); },
-  tick(dt, on) { // on: المعركة تجري وليست متوقفة
-    this.heat *= Math.exp(-dt / 9); const ok = on && this.on && Snd.mode > 0; if (!this.a) { if (ok && performance.now() > this.next && Snd.ac) this.play(this.pick()); return; }
-    let talk = false; try { talk = Snd.clip && !Snd.clip.paused && !Snd.clip.ended || speechSynthesis.speaking; } catch {} const to = ok ? talk ? .13 : this.heat > 25 ? .25 : .31 : 0; this.vol += (to - this.vol) * Math.min(1, dt * (to < this.vol ? 5 : 1.4)); this.a.volume = clamp(this.vol, 0, 1);
-    if (!ok && this.vol < .01 && !this.a.paused) this.a.pause(); else if (ok && this.a.paused && !this.a.ended) this.a.play().catch(() => {});
+  on: true, heat: 0, lvl: 0, G: null, B: null, t: 0, i: 0,
+  begin() { this.heat = this.lvl = 0; },
+  stop() { this.heat = this.lvl = 0; if (this.G) for (const k of ['wind', 'sea', 'drum']) this.G[k].gain.setTargetAtTime(0, Snd.ac.currentTime, .15); },
+  shot() { this.heat = Math.min(90, this.heat + 1); },
+  make() {
+    const A = Snd.ac, r = 22050, TAU = 6.28318, mk = (s, f) => { const n = Math.round(s * r), b = A.createBuffer(1, n, r), d = b.getChannelData(0); f(d, n); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); for (let i = 0; i < n; i++) d[i] *= .9 / m; return b; }, R = () => Math.random() * 2 - 1;
+    // ضجيج يمر بمرشّح تتحرك نغمته ببطء. دورتان على الحلقة، والثانية تُحفظ، فلا تُسمع وصلة
+    const air = (d, n, f0, f1, gust, turns) => { const x = new Float32Array(n); for (let i = 0; i < n; i++) x[i] = R(); let l = 0, b = 0; for (let k = 0; k < 2; k++) for (let i = 0; i < n; i++) { const p = i / n * TAU, w = .5 + .25 * Math.sin(p * turns) + .25 * Math.sin(p * (turns + 1) + 1.7), f = 2 * Math.sin(Math.PI * (f0 + (f1 - f0) * w) / r), h = x[i] - l - .5 * b; b += f * h; l += f * b; d[i] = b * (1 - gust + gust * w * w); } };
+    const drum = (f, q, slap) => mk(1.3, (d, n) => { let p = 0, l = 0; for (let i = 0; i < n; i++) { const t = i / r; p += TAU * f * (1 + .7 * Math.exp(-t * 30)) / r; l += (R() - l) * .12; d[i] = Math.sin(p) * Math.exp(-t * q) + .42 * Math.sin(p * 1.59 + .4) * Math.exp(-t * q * 1.9) + .2 * Math.sin(p * 2.3) * Math.exp(-t * q * 2.6) + l * slap * Math.exp(-t * 45); } d.forEach((v, i) => { if (i > n - 2000) d[i] = v * (n - i) / 2000; }); });
+    this.B = { wind: mk(17, (d, n) => air(d, n, 170, 620, .8, 2)), sea: mk(13, (d, n) => air(d, n, 260, 1300, .92, 1)), big: drum(82, 4.6, 2.4), mid: drum(122, 7, 3), rim: drum(230, 17, 3.8) };
+    const o = this.G = {}; for (const k of ['wind', 'sea', 'drum']) { o[k] = A.createGain(); o[k].gain.value = 0; o[k].connect(Snd.out); } for (const k of ['wind', 'sea']) { const s = A.createBufferSource(); s.buffer = this.B[k]; s.loop = true; s.connect(o[k]); s.start(); }
+  },
+  hit(k, t, v) { const A = Snd.ac, s = A.createBufferSource(), g = A.createGain(); s.buffer = this.B[k]; s.playbackRate.value = .97 + Math.random() * .06; g.gain.value = v * (.88 + Math.random() * .2); s.connect(g).connect(this.G.drum); s.start(t + Math.random() * .008); },
+  tick(dt, on) {
+    this.heat *= Math.exp(-dt / 7); const A = Snd.ac; if (!A || A.state !== 'running') return; if (!this.G) this.make(); const ok = on && this.on && Snd.mode > 0, now = A.currentTime, m = W.map || {};
+    let talk = false; try { talk = Snd.clip && !Snd.clip.paused && !Snd.clip.ended || speechSynthesis.speaking; } catch {}
+    const to = ok ? clamp((this.heat - 5) / 38, 0, 1) : 0; this.lvl += (to - this.lvl) * Math.min(1, dt * (to > this.lvl ? .9 : .4));
+    this.G.wind.gain.setTargetAtTime(ok ? m.snow ? .085 : .04 : 0, now, .8); this.G.sea.gain.setTargetAtTime(ok && m.sea ? .05 : 0, now, .8); this.G.drum.gain.setTargetAtTime(ok && this.lvl > .03 ? (.07 + .12 * this.lvl) * (talk ? .45 : 1) : 0, now, .3);
+    // ثمانيات بسرعة 92. كلما اشتد القتال امتلأ الإيقاع
+    const step = 60 / 92 / 2; if (this.t < now) { this.t = now + .06; this.i = 0; } while (this.t < now + .22) { const L = this.lvl, k = this.i % 16; if (L > .03) { if (k === 0 || k === 8) this.hit('big', this.t, 1); if (k === 3 || k === 11 && L > .2) this.hit('big', this.t, .55); if (L > .28 && (k === 6 || k === 14)) this.hit('mid', this.t, .75); if (L > .45 && (k === 4 || k === 12)) this.hit('mid', this.t, .5); if (L > .6 && k % 2) this.hit('rim', this.t, k === 15 || k === 7 ? .4 : .22); if (L > .75 && k > 12) { this.hit('mid', this.t, .5 + (k - 13) * .15); this.hit('mid', this.t + step / 2, .45); } } this.i++; this.t += step; }
   },
 };
